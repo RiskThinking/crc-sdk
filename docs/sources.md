@@ -40,7 +40,7 @@ its scientific output.
 | `NOAAWaterLevels` | Detrended annual water-level `Observations`; `levels()` returns central published exceedance curves and `confidence_intervals()` returns separate interval evidence |
 | `ECCCIDF` | Central published rainfall IDF curves for an explicit duration; `confidence_intervals()` exposes the published 95% intervals |
 | `CHIRPS` | Monthly CHIRPS v3 precipitation amounts as `Observations`, preserving raster pixel support |
-| `IBTrACS` | Native storm point observations for an explicit `Agency`; event groups and positions remain distinct |
+| `IBTrACS` | Native storm point observations of one `Agency` (default `USA`): the points it reported, at its own position; event groups and positions remain distinct |
 | `USDACropland` | Published categorical raster `Layer`, retaining numeric class codes, official labels, and actual delivered pixel geometry |
 | `FieldsOfTheWorld` | Published field boundary `Layer` and field attributes; defaults to the latest discovered publication year |
 
@@ -172,6 +172,12 @@ Fields of the World inspection without an area lists the publication years and
 their catalogue release. Inspection with an area uses the same selectors and
 latest-year default as a read. Published STAC checksums identify the selected
 snapshot before downloading its Parquet files.
+
+IBTrACS reads return the points the chosen agency reported, at that agency's
+own position (`TOKYO_LAT`/`TOKYO_LON` for Tokyo, for example). A reported
+point without a wind or pressure value remains a row with `source_no_data`.
+`WMO` has no position of its own: its points are those with a responsible
+agency in `WMO_AGENCY`, at the file's combined `LAT`/`LON`.
 
 IBTrACS inspection lists the chosen agency's series. Its release reference and
 archive checksum come from the bytes acquired during a read.
