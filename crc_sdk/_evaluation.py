@@ -544,6 +544,9 @@ class _EvaluationNode(Node[EvaluationMetadata]):
         }
         if not groups:
             return self._empty(query)
+        required_columns = tuple(
+            dict.fromkeys(col for r in responses for col in r.columns)
+        )
         assets = self._asset_data(scope, responses)
         if plan.spatial.kind is SpatialMatchKind.COVERING and isinstance(
             source, Dataset
