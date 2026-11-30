@@ -134,6 +134,13 @@ Selected years outside the published years of an ERA5, CMIP6, or NEX source
 remain incomplete annual rows at each grid cell, and the report carries a
 `source_year_unavailable` warning naming those years.
 
+NASA serves several revisions of some NEX files, for example `_v1.1` and
+`_v2.0` of the same year. NEX reads the highest revision published for each
+year; the file name in each resource URI of `metadata.source.resources` names
+the revision read. The release reference covers every year's file name and
+ETag, so a read pinned to it fails if NASA publishes another revision rather
+than reading a different file. Earlier revisions cannot be selected.
+
 JRC flood maps give one water depth map per return period. Each is a separate
 simulation, depths of at least 0.1 m are mapped, and the flood extents are
 nested: a pixel flooded at one return period is also flooded at every rarer one.
