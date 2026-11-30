@@ -364,9 +364,6 @@ def test_runtime_rejects_undeclared_aliases_outside_all(
     monkeypatch.setattr(checker, "import_runtime", lambda path: package)
     monkeypatch.setattr(checker, "files", lambda owner: tmp_path)
     monkeypatch.setattr(checker, "packaged_errors", lambda path: [])
-    monkeypatch.setattr(
-        checker.importlib.metadata, "version", _ledger_versions(release)
-    )
 
     def missing(name: str) -> None:
         raise ModuleNotFoundError(name)
@@ -375,7 +372,8 @@ def test_runtime_rejects_undeclared_aliases_outside_all(
         checker,
         "importlib",
         SimpleNamespace(
-            import_module=missing, metadata=SimpleNamespace(version=lambda _: "1.0.0")
+            import_module=missing,
+            metadata=SimpleNamespace(version=_ledger_versions(release)),
         ),
     )
     with pytest.raises(checker.ContractError, match="undeclared public"):
@@ -476,9 +474,6 @@ def test_function_exports_validate_their_signature(
     monkeypatch.setattr(checker, "import_runtime", lambda path: package)
     monkeypatch.setattr(checker, "files", lambda owner: tmp_path)
     monkeypatch.setattr(checker, "packaged_errors", lambda path: [])
-    monkeypatch.setattr(
-        checker.importlib.metadata, "version", _ledger_versions(release)
-    )
 
     def missing(name: str) -> None:
         raise ModuleNotFoundError(name)
@@ -487,7 +482,8 @@ def test_function_exports_validate_their_signature(
         checker,
         "importlib",
         SimpleNamespace(
-            import_module=missing, metadata=SimpleNamespace(version=lambda _: "1.0.0")
+            import_module=missing,
+            metadata=SimpleNamespace(version=_ledger_versions(release)),
         ),
     )
     checker.check_runtime(contract, release)
