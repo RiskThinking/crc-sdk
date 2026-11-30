@@ -466,11 +466,20 @@ def ibtracs_rows(path: Path, agency: str | None) -> Iterator[dict[str, object]]:
         )
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
+        # An agency's observations are the points it reported, at its own
+        # position. WMO values come from the responsible agency, named in
+        # WMO_AGENCY, at the file's combined position.
+        if selected == "WMO":
+            lat_field, lon_field, reported_field = "LAT", "LON", "WMO_AGENCY"
+        else:
+            lat_field, lon_field = f"{selected}_LAT", f"{selected}_LON"
+            reported_field = lat_field
         required = {
             "SID",
             "ISO_TIME",
-            "LAT",
-            "LON",
+            lat_field,
+            lon_field,
+            reported_field,
             f"{selected}_WIND",
             f"{selected}_PRES",
         }
@@ -489,14 +498,16 @@ def ibtracs_rows(path: Path, agency: str | None) -> Iterator[dict[str, object]]:
                 for key, value in raw.items()
                 if key is not None and value is not None
             }
+            if not row.get(reported_field):
+                continue
             sid = text(row.get("SID"), "IBTrACS storm ID")
             when = text(row.get("ISO_TIME"), "IBTrACS observation time").replace(
                 " ", "T"
             )
             datetime.fromisoformat(when)
             lon, lat = (
-                number(row.get("LON"), "IBTrACS longitude"),
-                number(row.get("LAT"), "IBTrACS latitude"),
+                number(row.get(lon_field), "IBTrACS longitude"),
+                number(row.get(lat_field), "IBTrACS latitude"),
             )
             assert lon is not None and lat is not None
             if not -180 <= lon <= 360:

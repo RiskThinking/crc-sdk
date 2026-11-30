@@ -2,6 +2,14 @@
 
 [Docs index](README.md)
 
+## Unreleased
+
+- IBTrACS returns only the points the chosen agency reported, at the
+  agency's own position, instead of every point of the file at its combined
+  position. Agencies that report few points return far fewer rows and read
+  faster. `WMO` keeps the combined position and returns the points with a
+  responsible agency. [Sources](sources.md)
+
 ## 1.2.0a3
 
 Third prerelease of 1.2.0. It requires `crc-framework>=1.2.0a1,<2` and is

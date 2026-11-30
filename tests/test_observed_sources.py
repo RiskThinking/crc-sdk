@@ -357,10 +357,13 @@ class NativeTransport:
                 )
         elif "ibtracs.ALL.list" in u.path:
             data = (
-                b"SID,ISO_TIME,LAT,LON,USA_WIND,USA_PRES\n"
-                b" , ,degrees_north,degrees_east,kts,mb\n"
-                b"2020001N,2020-01-01 00:00:00,20,181,80,980\n"
-                b"2020001N,2020-01-01 06:00:00,21,182,85,975\n"
+                b"SID,ISO_TIME,LAT,LON,WMO_WIND,WMO_PRES,WMO_AGENCY,"
+                b"USA_LAT,USA_LON,USA_WIND,USA_PRES\n"
+                b" , ,degrees_north,degrees_east,kts,mb, ,"
+                b"degrees_north,degrees_east,kts,mb\n"
+                b"2020001N,2020-01-01 00:00:00,20,181,75,982,tokyo,20.5,181.5,80,980\n"
+                b"2020001N,2020-01-01 06:00:00,21,182,,,,21.5,182.5,85,975\n"
+                b"2020001N,2020-01-01 12:00:00,22,183,70,985,tokyo,,,,\n"
             )
         elif u.path.endswith(".cog"):
             if self.raster is None:
@@ -865,6 +868,24 @@ def test_ibtracs_preserves_track_points_grouping_agency_and_knots(
     assert result.metadata.spec.variables[0].measurement is not None
     assert result.metadata.spec.variables[0].measurement.unit == "knots"
     assert Capability.FIT not in IBTrACS().inspect().capabilities
+
+
+def test_ibtracs_returns_the_points_an_agency_reported_at_its_own_position(
+    transport: NativeTransport,
+) -> None:
+    def points(agency: IBTrACS.Agency) -> list[tuple[float, float]]:
+        table = IBTrACS(agency=agency).select(time=_year()).read().table
+        return sorted(
+            {
+                (round(p.x, 6), round(p.y, 6))
+                for p in map(from_wkb, table["geometry"].to_pylist())
+            }
+        )
+
+    # USA reported the first two points, at its own positions.
+    assert points(IBTrACS.Agency.USA) == [(-178.5, 20.5), (-177.5, 21.5)]
+    # WMO values exist where a responsible agency is named, at LAT/LON.
+    assert points(IBTrACS.Agency.WMO) == [(-179.0, 20.0), (-177.0, 22.0)]
 
 
 def test_chirps_reads_monthly_precipitation_actual_pixel_support_and_nodata(
