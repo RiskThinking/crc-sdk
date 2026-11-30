@@ -9,6 +9,10 @@
   position. Agencies that report few points return far fewer rows and read
   faster. `WMO` keeps the combined position and returns the points with a
   responsible agency. [Sources](sources.md)
+- Named annual GHCNh and ISD reads set aside a station-year whose file holds a
+  report that cannot be decoded, as an `UnavailableStationYear` diagnostic,
+  and return the other selected stations instead of failing the whole read.
+  `observations()` still raises on such a file. [Sources](sources.md)
 
 ## 1.2.0a3
 
