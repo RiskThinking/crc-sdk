@@ -236,8 +236,14 @@ one list of knots per curve with `QuantileColumns(probabilities=...)`.
 fields are gone: the support ID and typed measurement carry that meaning. The
 SDK chooses the H3 delivery index for points; curves already keyed by H3 cells
 keep their cells and resolution with `QuantileColumns(cell=...)`. Censored and hurdle fits use
-`CensoredQuantileFit` and `HurdleQuantileFit`; `FitFailure.KEEP_NO_DATA` or
-`FitFailure.SKIP` replace `short_axis_action` and no-data thresholds.
+`CensoredQuantileFit` and `HurdleQuantileFit`; since 1.2,
+`HurdleQuantileFit(atom_probability=None)` reads the point mass from the knots
+at `atom_location`. When every candidate fails, `FitFailure` decides the row:
+`KEEP_EVIDENCE` (1.2) keeps the supplied knots, like 0.x
+`parametric_failure_action="tabulated"`; `KEEP_NO_DATA` keeps a failure row;
+`SKIP` drops it, like `"skip"` and `short_axis_action="reject"`; `RAISE`, the
+default, stops the read. Since 1.2, knots that all share one value become a
+point mass, as they did in 0.x.
 
 ### Rasters and Zarr
 
@@ -442,7 +448,7 @@ A 0.x CRC Open hazard name becomes the variable ID `crc:<name>`: `"hot_days"` is
 `CRCOpen.Variable.ANNUAL_MAXIMUM_DAILY_PRECIPITATION` (`"rx1day"`) and
 `CRCOpen.Variable.ANNUAL_MAXIMUM_DAILY_MAXIMUM_TEMPERATURE` (`"tx_max"`). The
 scenario is `CRCOpen.Scenario.SSP585`, and `horizon` becomes one of the
-release's periods (for most variables, four-year windows), which `inspect()` lists.
+release's periods (for most variables, ten-year windows), which `inspect()` lists.
 
 **Note:** like 0.11, 1.0 reads the public CRC Open release by default, now in
 Dataset 2.0 format. To pin another release, pass its index:
@@ -661,7 +667,7 @@ The SDK-only impact plumbing is gone:
 | `ImpactRegistry`, `impacts.for_factor`, `RegistryLookup`, `RegistryOverrides`, `RegistryImpactReference`, the `*Origin` classes, `CalibrationMatch` | `Impact.builtin(...)` and `crc_framework.ImpactReference` |
 | `ImpactEvaluationRecord`, `ImpactEvaluationResult`, `ResponseLabels`, `check_response_labels` | Response rows (`response_id`) in the evaluation output |
 | `normalize_unit`, `units_equivalent` | Typed measurement units; `convert_units(...)` on a recipe |
-| `fit_cdf_quantile_batches`, `CDFFitResult`, `CDFFitSummary` | `Dataset.from_quantiles(...).fit(QuantileFit(...))`, with the per-row `fit` record; `Runtime(workers=n)` fits batches in n processes |
+| `fit_cdf_quantile_batches`, `CDFFitResult`, `CDFFitSummary` | `Dataset.from_quantiles(...).fit(QuantileFit(...))`, with the per-row `fit` record; `Runtime(workers=n)` fits batches in n processes; `FitFailure.KEEP_EVIDENCE` for the tabulated fallback |
 
 ## New in 1.0
 
