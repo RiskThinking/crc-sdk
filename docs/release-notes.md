@@ -2,6 +2,13 @@
 
 [Docs index](README.md)
 
+## Unreleased
+
+- Simulate annual insured losses from named damage responses and policy terms.
+  Combine separately insured perils with explicit dependence, compare paired
+  climate runs, and recompute metrics on saved samples. Annual loss artifacts
+  use format `1.0`. Requires crc-framework 1.3. [Annual insured loss](insurance.md)
+
 ## 1.2.0
 
 Faster ingestion and fitting of large quantile tables, fewer rows lost when a
@@ -34,10 +41,6 @@ artifact formats keep their versions.
 
 ### Sources
 
-- Simulate annual insured losses from named damage responses and policy terms.
-  Combine separately insured perils with explicit dependence, compare paired
-  climate runs, and recompute metrics on saved samples. Annual loss artifacts
-  use format `1.0`. Requires crc-framework 1.3. [Annual insured loss](insurance.md)
 - IBTrACS returns only the points the chosen agency reported, at the
   agency's own position, instead of every point of the file at its combined
   position. Agencies that report few points return far fewer rows and read
