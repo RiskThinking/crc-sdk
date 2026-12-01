@@ -57,11 +57,13 @@ values change.
   Gumbel.
 - Counts of days that barely vary, such as tropical nights in the tropics, are
   stored as the exact probability of each count (`discrete` curves).
-- `sdii` follows the ten-year definition of the other variables. Cells whose
-  ten-year inputs were set aside, mostly over the Arctic, open ocean and arid
-  regions where the index is undefined or near zero, carry no `sdii` curve.
-- An area of northern Fennoscandia (66–69°N, 27–30°E) carries no window
-  variables in this release; a later release adds it.
+- Noisy and inaccurate inputs are left out instead of fitted. `sdii`, now
+  on the same ten-year definition as the other variables, has no curve over
+  parts of the Arctic, open ocean and arid regions, where the index is
+  undefined or near zero. A few high-latitude blocks, including northern
+  Fennoscandia (66–69°N, 27–30°E), have no window variables. As before, a
+  missing row means no data; later releases fill these cells as better inputs
+  become available.
 
 Results computed from the previous release will differ. To keep reading it,
 pass its index: `CRCOpen(catalog=...)`.
