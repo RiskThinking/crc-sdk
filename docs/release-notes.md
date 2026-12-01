@@ -34,6 +34,10 @@ artifact formats keep their versions.
 
 ### Sources
 
+- Simulate annual insured losses from named damage responses and policy terms.
+  Combine separately insured perils with explicit dependence, compare paired
+  climate runs, and recompute metrics on saved samples. Annual loss artifacts
+  use format `1.0`. Requires crc-framework 1.3. [Annual insured loss](insurance.md)
 - IBTrACS returns only the points the chosen agency reported, at the
   agency's own position, instead of every point of the file at its combined
   position. Agencies that report few points return far fewer rows and read
@@ -191,13 +195,10 @@ and impact interfaces from `crc_framework`. To upgrade existing code, follow the
   the original data support by default. Each named impact response keeps its
   own measurement, units, and resolved model. [Collections](collections.md) ·
   [Evaluation](evaluation.md)
-- Simulate annual insured losses from named damage responses and policy terms.
-  Combine separately insured perils with explicit dependence, compare paired
-  climate runs, and recompute metrics on saved samples. [Annual insured loss](insurance.md)
 
 Dataset and evaluation artifacts use format `2.0`. Portable collection bundles,
-native evidence, taxonomy catalogs, and annual loss artifacts use format
-`1.0`. [Version ledger](../crc_sdk/contracts/api/release.json)
+native evidence, and taxonomy catalogs use format `1.0`. The package reads
+files in these formats. [Version ledger](../crc_sdk/contracts/api/release.json)
 
 ### CRC Open availability
 
