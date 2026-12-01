@@ -2,7 +2,37 @@
 
 [Docs index](README.md)
 
-## Unreleased
+## 1.2.0
+
+Faster ingestion and fitting of large quantile tables, fewer rows lost when a
+fit fails, source fixes for IBTrACS, GHCNh and ISD, and a new CRC Open release.
+This release requires `crc-framework>=1.2,<2`. Dataset, evaluation and other
+artifact formats keep their versions.
+
+### Quantile tables and fitting
+
+- `QuantileColumns(cell=...)` locates curves by an integer H3 cell column.
+  All cells share one resolution, which becomes the dataset's index
+  resolution. [Supply quantile tables](datasets.md#supply-quantile-tables)
+- `QuantileColumns(probabilities=...)` reads one list of knots per curve.
+- `Dataset.from_quantiles` normalises tables column by column and checks every
+  curve's knots at once: 200,000 curves of 99 knots take 4.4 s, about 45 times
+  faster than in 1.1.0. Results are unchanged.
+- Quantile fits stream batch by batch, and `Runtime(workers=n)` fits up to n
+  batches in worker processes. Output is identical for every n.
+  [Reuse an execution or stream it](execution.md#reuse-an-execution-or-stream-it)
+- crc-framework 1.2 solves location and scale exactly for each trial shape, so
+  fits are many times faster and reach the least-squares optimum.
+- `FitFailure.KEEP_EVIDENCE` keeps a row's supplied knots when every
+  candidate fails, instead of skipping the row. The report records the same
+  warning and fit record as the other policies.
+- Quantile evidence whose knots all share one value is fitted as a point mass
+  at that value, with no fit record, instead of failing every candidate.
+- `HurdleQuantileFit(atom_probability=None)` reads the point mass from the
+  knots at `atom_location`, so one specification fits curves with and
+  without a run of zeros.
+
+### Sources
 
 - IBTrACS returns only the points the chosen agency reported, at the
   agency's own position, instead of every point of the file at its combined
@@ -14,51 +44,42 @@
   and return the other selected stations instead of failing the whole read.
   `observations()` still raises on such a file. [Sources](sources.md)
 
-## 1.2.0a3
+### CRC Open
 
-Third prerelease of 1.2.0. It requires `crc-framework>=1.2.0a1,<2` and is
-tested with crc-framework 1.2.0a4. Formats are unchanged.
+`CRCOpen()` follows the public release pointer, which now names
+`ssp585-global-2026-11-30-dataset2-v1`. The variables, scenario, paths and columns are the same;
+values change.
 
-- `Dataset.from_quantiles` checks every curve's knots at once instead of
-  building a `QuantileCurve` per curve: 60,000 curves of 201 knots normalise
-  in 0.46 s instead of 2.05 s. An invalid curve raises the same error as
-  before.
+- Future periods are ten-year climatologies around each horizon: 2050 is
+  2046–2055.
+- Each curve takes the family with the least error over all its quantiles, so
+  generalized Pareto, Weibull and left Gumbel fits now appear beside GEV and
+  Gumbel.
+- Counts of days that barely vary, such as tropical nights in the tropics, are
+  stored as the exact probability of each count (`discrete` curves).
+- Noisy and inaccurate inputs are left out instead of fitted. `sdii`, now
+  on the same ten-year definition as the other variables, has no curve over
+  parts of the Arctic, open ocean and arid regions, where the index is
+  undefined or near zero. A few high-latitude blocks, including northern
+  Fennoscandia (66–69°N, 27–30°E), have no window variables. As before, a
+  missing row means no data; later releases fill these cells as better inputs
+  become available.
 
-## 1.2.0a2
+Results computed from the previous release will differ. To keep reading it,
+pass its index: `CRCOpen(catalog=...)`.
 
-Second prerelease of 1.2.0. It requires `crc-framework>=1.2.0a1,<2`; fits
-are faster and tighter with crc-framework 1.2.0a3. Schemas that embed fit
-records reference fitting format 1.1, which accepts every 1.0 document.
-Full notes come with 1.2.0.
+### Upgrading from 1.1
 
-- `FitFailure.KEEP_EVIDENCE` keeps a row's supplied knots when every
-  candidate fails, instead of skipping the row. The report records the same
-  warning and fit record as the other policies.
-- Quantile evidence whose knots all share one value is fitted as a point mass
-  at that value, with no fit record, instead of failing every candidate.
-- `HurdleQuantileFit(atom_probability=None)` reads the point mass from the
-  knots at `atom_location`, so one specification fits curves with and
-  without a run of zeros.
-
-## 1.2.0a1
-
-Prerelease of 1.2.0 for large quantile inputs and fits. It requires
-`crc-framework>=1.1,<2`. Dataset, evaluation and other artifact formats keep
-their versions. Full notes come with 1.2.0.
-
-- `QuantileColumns(cell=...)` locates curves by an integer H3 cell column.
-  All cells share one resolution, which becomes the dataset's index
-  resolution. [Supply quantile tables](datasets.md#supply-quantile-tables)
-- `QuantileColumns(probabilities=...)` reads one list of knots per curve.
-- `Dataset.from_quantiles` normalises tables column by column: 200,000 curves
-  of 99 knots take 4.4 s, about 45 times faster than in 1.1.0. Results are
-  unchanged.
-- Quantile fits stream batch by batch, and `Runtime(workers=n)` fits up to n
-  batches in worker processes. Output is identical for every n. Quantile
-  fitting no longer needs a `memory_limit` large enough for the whole
-  selection. Scripts that use more than one worker need an
+- Scripts that fit with `Runtime(workers=n)`, n > 1, need an
   `if __name__ == "__main__":` guard.
-  [Reuse an execution or stream it](execution.md#reuse-an-execution-or-stream-it)
+- Quantile fitting no longer needs a `memory_limit` large enough for the whole
+  selection.
+- Fitted parameters can differ slightly from 1.1 for the same data, because
+  quantile fits now reach the least-squares optimum. Results are at least as
+  close to the evidence.
+- Fit records reference fitting format 1.1. A record with an inferred atom
+  (`atom_probability: null`) needs crc-framework 1.2 to read; all other
+  records still read with 1.0 and 1.1.
 
 ## 1.1.0
 
