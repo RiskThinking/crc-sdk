@@ -987,7 +987,8 @@ def write_loss_artifact(
                     progress(stop, metadata.trial_count)
         staged = LossArtifact._create(staging, metadata)
         staged._load(scan=True, load_values=False)
-        with staging.open("rb") as handle:
+        # Windows flushes only handles opened for writing.
+        with staging.open("r+b") as handle:
             os.fsync(handle.fileno())
         if overwrite:
             os.replace(staging, destination)
