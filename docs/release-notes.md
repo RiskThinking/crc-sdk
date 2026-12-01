@@ -47,7 +47,7 @@ artifact formats keep their versions.
 ### CRC Open
 
 `CRCOpen()` follows the public release pointer, which now names
-`{CRC_OPEN_RELEASE}`. The variables, scenario, paths and columns are the same;
+`ssp585-global-2026-11-30-dataset2-v1`. The variables, scenario, paths and columns are the same;
 values change.
 
 - Future periods are ten-year climatologies around each horizon: 2050 is
