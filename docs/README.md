@@ -10,6 +10,7 @@ guide.
 | [Collections](collections.md) | Scientific membership, normalized rows, selected snapshots, and portable bundles |
 | [Execution and persistence](execution.md) | Automatic graph execution, fitting, selection, previews, streaming, caching, and atomic writes |
 | [Evaluation](evaluation.md) | Asset matching, probability and return-period queries, named responses, and saved evaluations |
+| [PIEVC climate risk assessment](pievc.md) | The `crc_sdk.pievc` module (`[pievc]` extra): profile, worksheet, workshop round-trip, engineering, actions, and gates |
 | [Sources and native evidence](sources.md) | Provider capabilities, discovery, temporal reductions, user evidence, and assets |
 | [Python interface contract](api-reference.md) | Canonical imports, ownership, and installed-package checks |
 | [DuckDB versions](duckdb.md) | Supported DuckDB versions, 2.x SQL changes, and staying on 1.x |

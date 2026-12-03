@@ -47,8 +47,18 @@ netcdf = [
     "h5netcdf>=1.3",
     "h5py>=3",
 ]
+# PIEVC climate risk assessment workflow (crc_sdk.pievc).
+pievc = [
+    "pandas>=2.2",
+    "pydantic>=2.6",
+    "pyyaml>=6",
+    "openpyxl>=3.1",
+]
 test = [
     "types-jsonschema",
+    "pandas-stubs",
+    "types-PyYAML",
+    "types-openpyxl",
     "mypy>=1.10",
     "pytest>=8",
     "ruff>=0.5",
@@ -65,6 +75,8 @@ crc_sdk = [
     "contracts/schemas/*.json",
     "contracts/fixtures/*.json",
     "contracts/taxonomy/*.json",
+    "pievc/templates/*.yaml",
+    "pievc/templates/*.csv",
 ]
 
 [tool.pytest.ini_options]

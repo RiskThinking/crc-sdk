@@ -1,0 +1,351 @@
+"""PIEVC phase gates: readiness checks, sign-off, and staleness.
+
+    0 charter           Signed Charter
+    1 definition        Approved Scope & Boundary Memo
+    2 data_sufficiency  Data Sufficiency Sign-Off
+    3 risk_matrix       Validated Risk Matrix
+    4 engineering       Engineering Analysis Memo        (not part of the HLSG tier)
+    5 handover          Final Report & Action Plan
+
+A sign-off records an evidence hash of every file the gate depends on. If any of them
+changes afterwards the gate reads ``stale`` -- the matrix is a living asset, and a
+re-scored worksheet needs a fresh sign-off. Signing a gate whose readiness checks fail
+requires an explicit ``override`` reason, which is recorded.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+from dataclasses import dataclass, field
+from typing import cast
+
+import pandas as pd
+import yaml
+
+from ._actions import ACTIONS_FILE
+from ._engineering import CAPACITIES_FILE, CURVES_FILE, REVIEW_FILE
+from ._enums import Gate, GateState, ProjectFile, Severity
+from ._project import Project, ProjectError
+from ._sufficiency import DECISIONS_FILE, assess
+from ._worksheet import validate
+
+GATES: tuple[Gate, ...] = tuple(Gate)
+GATE_TITLES: dict[str, str] = {g.value: g.heading for g in Gate}
+GATE_FILES = {
+    "charter": ("charter.yaml",),
+    "definition": ("charter.yaml", "assets.csv"),
+    "data_sufficiency": (
+        "charter.yaml",
+        "assets.csv",
+        "elements.csv",
+        "indicators.yaml",
+        "exposure_matrix.csv",
+        DECISIONS_FILE,
+        "outputs/climate_profile.parquet",
+    ),
+    "risk_matrix": (
+        "charter.yaml",
+        "assets.csv",
+        "elements.csv",
+        "indicators.yaml",
+        "exposure_matrix.csv",
+        DECISIONS_FILE,
+        "outputs/climate_profile.parquet",
+        "outputs/worksheet.parquet",
+        ProjectFile.ARCHETYPES.value,
+        ProjectFile.ASSET_OVERRIDES.value,
+    ),
+}
+GATE_FILES["engineering"] = GATE_FILES["risk_matrix"] + (
+    CAPACITIES_FILE,
+    REVIEW_FILE,
+    CURVES_FILE,
+)
+GATE_FILES["handover"] = GATE_FILES["engineering"] + (ACTIONS_FILE,)
+GATES_FILE = ProjectFile.GATES.value
+
+
+@dataclass
+class Readiness:
+    gate: Gate | str
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def ready(self) -> bool:
+        return not self.errors
+
+
+def evidence(project: Project, gate: Gate | str) -> str:
+    return project.file_hash(GATE_FILES[gate])
+
+
+_SignOff = dict[str, str | list[str]]
+_Workshop = dict[str, str | int | list[str]]
+
+
+def signoffs(project: Project) -> list[dict[str, str | list[str]]]:
+    f = project.root / GATES_FILE
+    if not f.exists():
+        return []
+    data = yaml.safe_load(f.read_text()) or {}
+    return cast(list[_SignOff], data.get("signoffs", []))
+
+
+def latest_signoff(
+    project: Project, gate: Gate | str
+) -> dict[str, str | list[str]] | None:
+    s = [x for x in signoffs(project) if x["gate"] == gate]
+    return s[-1] if s else None
+
+
+def applicable(project: Project) -> tuple[Gate, ...]:
+    """Gates that apply to the project's tier (HLSG has no Step 4)."""
+    return tuple(
+        g for g in GATES if not (g == "engineering" and project.charter.tier == "hlsg")
+    )
+
+
+def state(project: Project, gate: Gate | str) -> GateState:
+    if gate not in applicable(project):
+        return GateState.NOT_APPLICABLE
+    s = latest_signoff(project, gate)
+    if s is None:
+        return GateState.READY if check(project, gate).ready else GateState.NOT_READY
+    if s["evidence"] == evidence(project, gate):
+        return GateState.SIGNED
+    return GateState.STALE
+
+
+def _prev_signed(project: Project, gate: Gate | str, r: Readiness) -> None:
+    gs = applicable(project)
+    i = gs.index(gate)
+    if i == 0:
+        return
+    prev = gs[i - 1]
+    st = state(project, prev)
+    if st != GateState.SIGNED:
+        r.errors.append(f"previous gate {prev.value!r} is {st.value}")
+
+
+def check(project: Project, gate: Gate | str) -> Readiness:
+    if gate not in GATES:
+        raise ProjectError(f"unknown gate {gate!r}; one of {[g.value for g in GATES]}")
+    r = Readiness(gate)
+    ch = project.charter
+    if gate not in applicable(project):
+        r.errors.append(
+            f"gate {Gate(gate).value!r} does not apply to tier {ch.tier.value}"
+        )
+        return r
+    if gate == "charter":
+        if not ch.owner.strip() or ch.owner == "Asset owner organisation":
+            r.errors.append("charter.owner not set")
+        named = {
+            str(t.get("role") or ""): str(t.get("name") or "").strip() for t in ch.team
+        }
+        if not any("Lead" in role and name for role, name in named.items()):
+            r.errors.append("no named PIEVC Lead / Facilitator in charter.team")
+        for role, name in named.items():
+            if not name:
+                r.warnings.append(f"team role {role!r} has no name")
+        if not ch.tier_rationale.strip():
+            r.warnings.append("tier_rationale is empty (why this PIEVC tier?)")
+        if not ch.mandate.strip():
+            r.warnings.append("mandate is empty (funding / regulatory driver)")
+        if not ch.scoring.risk_bands:
+            r.warnings.append(
+                "risk tolerance bands are the scale defaults; confirm with "
+                "the asset owner"
+            )
+    elif gate == "definition":
+        _prev_signed(project, gate, r)
+        for a in project.assets:
+            for fld in ("asset_type", "lifecycle_phase"):
+                if not getattr(a, fld):
+                    r.errors.append(f"asset {a.asset_id}: {fld} missing")
+            if not a.service_life_end:
+                r.warnings.append(f"asset {a.asset_id}: service_life_end missing")
+        r.warnings += project.scope_warnings()
+        if not ch.exclusions:
+            r.warnings.append("no exclusions recorded (state what is out of scope)")
+    elif gate == "data_sufficiency":
+        _prev_signed(project, gate, r)
+        from ._profile import profile_is_current
+
+        if not profile_is_current(project):
+            r.errors.append(
+                "climate profile missing or built from older inputs: run "
+                "`pievc profile`"
+            )
+            return r
+        prof = pd.read_parquet(project.profile_path)
+        undecided = []
+        for x in assess(project, prof):
+            if x.blocking:
+                r.errors.append(
+                    f"blocker {x.finding_id}: {x.message}"
+                    + (f" [{x.disposition.value}]" if x.disposition else "")
+                )
+            elif x.severity == Severity.LIMITATION and not x.disposition:
+                undecided.append(x.finding_id)
+        if undecided:
+            r.warnings.append(
+                f"{len(undecided)} limitations without a disposition will be "
+                f"logged as limitations (e.g. {', '.join(undecided[:3])}); "
+                "review via `pievc sufficiency --init-decisions`"
+            )
+    elif gate == "risk_matrix":
+        _prev_signed(project, gate, r)
+        if not project.worksheet_path.exists():
+            r.errors.append("no worksheet: run `pievc worksheet`")
+            return r
+        ws = pd.read_parquet(project.worksheet_path)
+        prof = pd.read_parquet(project.profile_path)
+        cur = prof.set_index(["asset_id", "indicator_id", "period"])["likelihood"]
+        stale = 0
+        for p in ch.period_labels():
+            for row in ws[["asset_id", "indicator_id", f"L_{p}"]].itertuples(
+                index=False
+            ):
+                want, have = cur.get((row[0], row[1], p), pd.NA), row[2]
+                if pd.isna(want) != pd.isna(have) or (
+                    not pd.isna(want) and int(want) != int(have)
+                ):
+                    stale += 1
+        if stale:
+            r.errors.append(
+                f"{stale} Likelihood values differ from the current climate "
+                "profile: run `pievc worksheet`"
+            )
+        v = validate(project, ws)
+        if ch.tier == "portfolio":
+            from . import _portfolio as PF
+
+            af = project.root / PF.ARCHETYPES_PATH
+            if not af.exists():
+                r.errors.append("no archetypes: run `pievc worksheet`")
+            else:
+                _, pv = PF.apply(project, ws, pd.read_parquet(af))
+                r.errors += pv.errors
+        r.errors += v.errors
+        r.warnings += v.warnings
+        n = int((ws.status == "awaiting_consequence").sum())
+        if n:
+            r.errors.append(f"{n} exposed interactions still awaiting Consequence")
+        if not workshops(project):
+            r.warnings.append(
+                "no workshop session recorded (pievc import --session ...)"
+            )
+    elif gate in ("engineering", "handover"):
+        _prev_signed(project, gate, r)
+        from . import _actions as A
+        from . import _engineering as E
+        from ._worksheet import score
+
+        if not project.worksheet_path.exists():
+            r.errors.append("no worksheet: run `pievc worksheet`")
+            return r
+        ws = score(project, pd.read_parquet(project.worksheet_path))
+        prof = pd.read_parquet(project.profile_path)
+        try:
+            eng, notes = E.analyse(project, ws, prof)
+        except ProjectError as e:
+            r.errors.append(str(e))
+            return r
+        if gate == "engineering":
+            errs, warns = E.check(project, eng)
+            r.errors += errs
+            r.warnings += warns + notes
+        else:
+            if "engineering" in applicable(project) and len(eng):
+                open_ = int((eng.conclusion == "").sum())
+                if open_:
+                    r.warnings.append(
+                        f"{open_} Step 4 candidates have no conclusion; they "
+                        "are treated as needing a response"
+                    )
+            if not (project.root / A.ACTIONS_FILE).exists():
+                r.errors.append(f"no {A.ACTIONS_FILE}: run `pievc actions --init`")
+                return r
+            _, _, v = A.evaluate(project, ws, eng)
+            r.errors += v.errors
+            r.warnings += v.warnings
+            from ._sufficiency import limitations
+
+            lim = limitations(assess(project, prof))
+            if len(lim):
+                r.warnings.append(
+                    f"{len(lim)} data limitations will be carried into the final report"
+                )
+    return r
+
+
+def sign(
+    project: Project,
+    gate: Gate | str,
+    by: str,
+    role: str = "",
+    note: str = "",
+    override: str = "",
+) -> dict[str, str | list[str]]:
+    if gate not in applicable(project):
+        tier = project.charter.tier.value
+        raise ProjectError(f"gate {Gate(gate).value!r} does not apply to tier {tier}")
+    r = check(project, gate)
+    if not r.ready and not override.strip():
+        raise ProjectError(
+            f"gate {Gate(gate).value!r} not ready:\n  "
+            + "\n  ".join(r.errors)
+            + "\n(use --override 'reason' to sign anyway)"
+        )
+    entry: _SignOff = {
+        "gate": Gate(gate).value,
+        "signed_by": by,
+        "role": role,
+        "date": dt.date.today().isoformat(),
+        "note": note,
+        "evidence": evidence(project, gate),
+    }
+    if not r.ready:
+        entry["override"] = override
+        entry["open_errors"] = r.errors
+    f = project.root / GATES_FILE
+    data = (yaml.safe_load(f.read_text()) or {}) if f.exists() else {}
+    data.setdefault("signoffs", []).append(entry)
+    f.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+    project.record(
+        "gate_sign",
+        {"gate": gate, "signed_by": by, "override": bool(entry.get("override"))},
+    )
+    return entry
+
+
+# --------------------------------------------------------------------------- workshops
+WORKSHOPS_FILE = ProjectFile.WORKSHOPS.value
+
+
+def workshops(project: Project) -> list[dict[str, str | int | list[str]]]:
+    f = project.root / WORKSHOPS_FILE
+    if not f.exists():
+        return []
+    return cast(list[_Workshop], yaml.safe_load(f.read_text()) or [])
+
+
+def log_workshop(
+    project: Project, session: str, participants: list[str], file: str, changes: int
+) -> None:
+    f = project.root / WORKSHOPS_FILE
+    data = workshops(project)
+    data.append(
+        {
+            "session": session,
+            "date": dt.date.today().isoformat(),
+            "participants": participants,
+            "workbook": file,
+            "changes": changes,
+            "workbook_sha": hashlib.sha1(open(file, "rb").read()).hexdigest()[:12],
+        }
+    )
+    f.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))

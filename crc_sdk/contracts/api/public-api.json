@@ -2,6 +2,9 @@
   "schema_version": "1.0",
   "package": "crc-sdk",
   "canonical_module": "crc_sdk",
+  "submodules": {
+    "crc_sdk.pievc": "pievc-api.json"
+  },
   "exports": {
     "AnnualMaximum": {
       "kind": "class",

@@ -1,0 +1,2477 @@
+{
+  "schema_version": "1.0",
+  "package": "crc-sdk",
+  "module": "crc_sdk.pievc",
+  "extra": "pievc",
+  "exports": {
+    "ActionSpec": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "cover_bands",
+            "kind": "keyword_only",
+            "annotation": "list[str] | None",
+            "default": null
+          },
+          {
+            "name": "cost_weights",
+            "kind": "keyword_only",
+            "annotation": "dict[str, float]",
+            "default": {
+              "mapping": {
+                "low": 1.0,
+                "medium": 2.0,
+                "high": 3.0
+              }
+            }
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "cost_weights": "dict[str, float]",
+        "cover_bands": "list[str] | None"
+      }
+    },
+    "ActionStatus": {
+      "kind": "enum",
+      "members": {
+        "PROPOSED": "proposed",
+        "APPROVED": "approved",
+        "IN_PROGRESS": "in_progress",
+        "DONE": "done",
+        "REJECTED": "rejected"
+      }
+    },
+    "Asset": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "asset_id",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "name",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "lat",
+            "kind": "keyword_only",
+            "annotation": "float"
+          },
+          {
+            "name": "lon",
+            "kind": "keyword_only",
+            "annotation": "float"
+          },
+          {
+            "name": "asset_type",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "lifecycle_phase",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "year_built",
+            "kind": "keyword_only",
+            "annotation": "int | None",
+            "default": null
+          },
+          {
+            "name": "design_code",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "service_life_end",
+            "kind": "keyword_only",
+            "annotation": "int | None",
+            "default": null
+          },
+          {
+            "name": "h3_r5",
+            "kind": "keyword_only",
+            "annotation": "str | None",
+            "default": null
+          },
+          {
+            "name": "notes",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "asset_id": "str",
+        "asset_type": "str",
+        "design_code": "str",
+        "h3_r5": "str | None",
+        "lat": "float",
+        "lifecycle_phase": "str",
+        "lon": "float",
+        "name": "str",
+        "notes": "str",
+        "service_life_end": "int | None",
+        "year_built": "int | None"
+      }
+    },
+    "BaselineSource": {
+      "kind": "enum",
+      "members": {
+        "EARLIEST": "earliest",
+        "EXACT": "exact"
+      }
+    },
+    "BaselineSpec": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "label",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": "baseline"
+          },
+          {
+            "name": "period",
+            "kind": "keyword_only",
+            "annotation": "tuple[int, int]",
+            "default": {
+              "tuple": [
+                1981,
+                2010
+              ]
+            }
+          },
+          {
+            "name": "source_period",
+            "kind": "keyword_only",
+            "annotation": "BaselineSource",
+            "default": {
+              "enum": "BaselineSource.EARLIEST"
+            }
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "label": "str",
+        "period": "tuple[int, int]",
+        "source_period": "BaselineSource"
+      }
+    },
+    "CachedSource": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "inner",
+            "kind": "positional_or_keyword",
+            "annotation": "HazardSource"
+          },
+          {
+            "name": "cache_dir",
+            "kind": "positional_or_keyword",
+            "annotation": "Path"
+          }
+        ],
+        "returns": "Self"
+      },
+      "methods": {
+        "data_version": {
+          "parameters": [],
+          "returns": "str"
+        },
+        "quantiles": {
+          "parameters": [
+            {
+              "name": "assets",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[Asset]"
+            },
+            {
+              "name": "variable",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "scenario",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "window",
+              "kind": "positional_or_keyword",
+              "annotation": "Window"
+            },
+            {
+              "name": "qs",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[float]"
+            }
+          ],
+          "returns": "pandas.DataFrame"
+        },
+        "windows": {
+          "parameters": [
+            {
+              "name": "variable",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "scenario",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            }
+          ],
+          "returns": "list[Window]"
+        }
+      }
+    },
+    "Charter": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "name",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "owner",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "description",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "tier",
+            "kind": "keyword_only",
+            "annotation": "Tier",
+            "default": {
+              "enum": "Tier.HLSG"
+            }
+          },
+          {
+            "name": "scenario",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": "ssp585"
+          },
+          {
+            "name": "baseline",
+            "kind": "keyword_only",
+            "annotation": "BaselineSpec",
+            "default": {
+              "instance": "BaselineSpec"
+            }
+          },
+          {
+            "name": "horizons",
+            "kind": "keyword_only",
+            "annotation": "list[int]",
+            "default": [
+              2050,
+              2080
+            ]
+          },
+          {
+            "name": "decision_horizon",
+            "kind": "keyword_only",
+            "annotation": "int | None",
+            "default": null
+          },
+          {
+            "name": "scoring",
+            "kind": "keyword_only",
+            "annotation": "ScoringSpec",
+            "default": {
+              "instance": "ScoringSpec"
+            }
+          },
+          {
+            "name": "hazard",
+            "kind": "keyword_only",
+            "annotation": "HazardSpec",
+            "default": {
+              "instance": "HazardSpec"
+            }
+          },
+          {
+            "name": "sufficiency",
+            "kind": "keyword_only",
+            "annotation": "SufficiencySpec",
+            "default": {
+              "instance": "SufficiencySpec"
+            }
+          },
+          {
+            "name": "engineering",
+            "kind": "keyword_only",
+            "annotation": "EngineeringSpec",
+            "default": {
+              "instance": "EngineeringSpec"
+            }
+          },
+          {
+            "name": "actions",
+            "kind": "keyword_only",
+            "annotation": "ActionSpec",
+            "default": {
+              "instance": "ActionSpec"
+            }
+          },
+          {
+            "name": "team",
+            "kind": "keyword_only",
+            "annotation": "list[dict[str, str | None]]",
+            "default": {
+              "factory": "list"
+            }
+          },
+          {
+            "name": "tier_rationale",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "mandate",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "schedule_weeks",
+            "kind": "keyword_only",
+            "annotation": "dict[str, float]",
+            "default": {
+              "factory": "dict"
+            }
+          },
+          {
+            "name": "exclusions",
+            "kind": "keyword_only",
+            "annotation": "list[str]",
+            "default": {
+              "factory": "list"
+            }
+          }
+        ],
+        "returns": "Self"
+      },
+      "methods": {
+        "period_labels": {
+          "parameters": [],
+          "returns": "list[str]"
+        }
+      },
+      "properties": {
+        "actions": "ActionSpec",
+        "baseline": "BaselineSpec",
+        "decision_horizon": "int | None",
+        "dedupe": "bool",
+        "description": "str",
+        "engineering": "EngineeringSpec",
+        "exclusions": "list[str]",
+        "hazard": "HazardSpec",
+        "horizons": "list[int]",
+        "mandate": "str",
+        "name": "str",
+        "owner": "str",
+        "scenario": "str",
+        "schedule_weeks": "dict[str, float]",
+        "scoring": "ScoringSpec",
+        "sufficiency": "SufficiencySpec",
+        "team": "list[dict[str, str | None]]",
+        "temporal_check": "bool",
+        "tier": "Tier",
+        "tier_rationale": "str"
+      }
+    },
+    "Composite": {
+      "kind": "enum",
+      "members": {
+        "MAX": "max",
+        "WEIGHTED": "weighted"
+      }
+    },
+    "Conclusion": {
+      "kind": "enum",
+      "members": {
+        "VULNERABLE": "vulnerable",
+        "MARGINAL": "marginal",
+        "ADEQUATE": "adequate",
+        "UNCERTAIN": "uncertain"
+      }
+    },
+    "CrcOpenSource": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "catalog",
+            "kind": "positional_or_keyword",
+            "annotation": "str | None",
+            "default": null
+          }
+        ],
+        "returns": "Self"
+      },
+      "methods": {
+        "data_version": {
+          "parameters": [],
+          "returns": "str"
+        },
+        "quantiles": {
+          "parameters": [
+            {
+              "name": "assets",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[Asset]"
+            },
+            {
+              "name": "variable",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "scenario",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "window",
+              "kind": "positional_or_keyword",
+              "annotation": "Window"
+            },
+            {
+              "name": "qs",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[float]"
+            }
+          ],
+          "returns": "pandas.DataFrame"
+        },
+        "windows": {
+          "parameters": [
+            {
+              "name": "variable",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "scenario",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            }
+          ],
+          "returns": "list[Window]"
+        }
+      },
+      "properties": {
+        "name": "str"
+      }
+    },
+    "Disposition": {
+      "kind": "enum",
+      "members": {
+        "ACQUIRE_DATA": "acquire_data",
+        "LOG_LIMITATION": "log_limitation",
+        "ACCEPT": "accept",
+        "RESOLVED": "resolved"
+      }
+    },
+    "Element": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "element_id",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "asset_id",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "name",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "category",
+            "kind": "keyword_only",
+            "annotation": "ElementCategory",
+            "default": {
+              "enum": "ElementCategory.PHYSICAL"
+            }
+          },
+          {
+            "name": "element_type",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "design_threshold",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "failure_modes",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "asset_id": "str",
+        "category": "ElementCategory",
+        "design_threshold": "str",
+        "element_id": "str",
+        "element_type": "str",
+        "failure_modes": "str",
+        "name": "str"
+      }
+    },
+    "ElementCategory": {
+      "kind": "enum",
+      "members": {
+        "PHYSICAL": "physical",
+        "OPERATIONAL": "operational",
+        "MANAGEMENT": "management"
+      }
+    },
+    "EngineeringSpec": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "bands",
+            "kind": "keyword_only",
+            "annotation": "list[str] | None",
+            "default": null
+          },
+          {
+            "name": "include_uncertain",
+            "kind": "keyword_only",
+            "annotation": "bool",
+            "default": true
+          },
+          {
+            "name": "marginal_vr",
+            "kind": "keyword_only",
+            "annotation": "float",
+            "default": 0.9
+          },
+          {
+            "name": "marginal_delta",
+            "kind": "keyword_only",
+            "annotation": "float",
+            "default": 1.0
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "bands": "list[str] | None",
+        "include_uncertain": "bool",
+        "marginal_delta": "float",
+        "marginal_vr": "float"
+      }
+    },
+    "Finding": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "finding_id",
+            "kind": "positional_or_keyword",
+            "annotation": "str"
+          },
+          {
+            "name": "category",
+            "kind": "positional_or_keyword",
+            "annotation": "str"
+          },
+          {
+            "name": "severity",
+            "kind": "positional_or_keyword",
+            "annotation": "Severity"
+          },
+          {
+            "name": "scope",
+            "kind": "positional_or_keyword",
+            "annotation": "str"
+          },
+          {
+            "name": "message",
+            "kind": "positional_or_keyword",
+            "annotation": "str"
+          },
+          {
+            "name": "recommendation",
+            "kind": "positional_or_keyword",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "disposition",
+            "kind": "positional_or_keyword",
+            "annotation": "Disposition | None",
+            "default": null
+          },
+          {
+            "name": "owner",
+            "kind": "positional_or_keyword",
+            "annotation": "str",
+            "default": ""
+          },
+          {
+            "name": "note",
+            "kind": "positional_or_keyword",
+            "annotation": "str",
+            "default": ""
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "blocking": "bool",
+        "category": "str",
+        "disposition": "Disposition | None",
+        "finding_id": "str",
+        "message": "str",
+        "note": "str",
+        "owner": "str",
+        "recommendation": "str",
+        "scope": "str",
+        "severity": "Severity"
+      }
+    },
+    "Gate": {
+      "kind": "enum",
+      "members": {
+        "CHARTER": "charter",
+        "DEFINITION": "definition",
+        "DATA_SUFFICIENCY": "data_sufficiency",
+        "RISK_MATRIX": "risk_matrix",
+        "ENGINEERING": "engineering",
+        "HANDOVER": "handover"
+      }
+    },
+    "GateState": {
+      "kind": "enum",
+      "members": {
+        "SIGNED": "signed",
+        "STALE": "stale",
+        "READY": "ready",
+        "NOT_READY": "not ready",
+        "NOT_APPLICABLE": "n/a"
+      }
+    },
+    "HazardSource": {
+      "kind": "protocol",
+      "methods": {
+        "data_version": {
+          "parameters": [],
+          "returns": "str"
+        },
+        "quantiles": {
+          "parameters": [
+            {
+              "name": "assets",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[Asset]"
+            },
+            {
+              "name": "variable",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "scenario",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "window",
+              "kind": "positional_or_keyword",
+              "annotation": "Window"
+            },
+            {
+              "name": "qs",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[float]"
+            }
+          ],
+          "returns": "pandas.DataFrame"
+        },
+        "windows": {
+          "parameters": [
+            {
+              "name": "variable",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "scenario",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            }
+          ],
+          "returns": "list[Window]"
+        }
+      },
+      "properties": {
+        "name": "str"
+      }
+    },
+    "HazardSourceKind": {
+      "kind": "enum",
+      "members": {
+        "CRC_OPEN": "crc_open",
+        "TABLE": "table"
+      }
+    },
+    "HazardSpec": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "source",
+            "kind": "keyword_only",
+            "annotation": "HazardSourceKind",
+            "default": {
+              "enum": "HazardSourceKind.CRC_OPEN"
+            }
+          },
+          {
+            "name": "table_path",
+            "kind": "keyword_only",
+            "annotation": "str | None",
+            "default": null
+          },
+          {
+            "name": "catalog",
+            "kind": "keyword_only",
+            "annotation": "str | None",
+            "default": null
+          },
+          {
+            "name": "dedupe_cells",
+            "kind": "keyword_only",
+            "annotation": "bool | None",
+            "default": null
+          },
+          {
+            "name": "quantiles",
+            "kind": "keyword_only",
+            "annotation": "list[float]",
+            "default": [
+              0.01,
+              0.05,
+              0.1,
+              0.2,
+              0.3,
+              0.4,
+              0.5,
+              0.6,
+              0.7,
+              0.8,
+              0.9,
+              0.95,
+              0.98,
+              0.99,
+              0.995,
+              0.998,
+              0.999
+            ]
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "catalog": "str | None",
+        "dedupe_cells": "bool | None",
+        "quantiles": "list[float]",
+        "source": "HazardSourceKind",
+        "table_path": "str | None"
+      }
+    },
+    "ImportResult": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "applied",
+            "kind": "positional_or_keyword",
+            "annotation": "list[tuple[str, str, str, str]]",
+            "default": {
+              "factory": "list"
+            }
+          },
+          {
+            "name": "conflicts",
+            "kind": "positional_or_keyword",
+            "annotation": "list[str]",
+            "default": {
+              "factory": "list"
+            }
+          },
+          {
+            "name": "structural",
+            "kind": "positional_or_keyword",
+            "annotation": "list[str]",
+            "default": {
+              "factory": "list"
+            }
+          },
+          {
+            "name": "validation",
+            "kind": "positional_or_keyword",
+            "annotation": "Validation",
+            "default": {
+              "factory": "Validation"
+            }
+          },
+          {
+            "name": "worksheet",
+            "kind": "positional_or_keyword",
+            "annotation": "pandas.DataFrame | None",
+            "default": null
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "applied": "list[tuple[str, str, str, str]]",
+        "conflicts": "list[str]",
+        "ok": "bool",
+        "structural": "list[str]",
+        "validation": "Validation",
+        "worksheet": "pandas.DataFrame | None"
+      }
+    },
+    "Indicator": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "indicator_id",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "name",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "parameter",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "hazard",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "variable",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "operator",
+            "kind": "keyword_only",
+            "annotation": "Operator"
+          },
+          {
+            "name": "threshold",
+            "kind": "keyword_only",
+            "annotation": "float"
+          },
+          {
+            "name": "units",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "description",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          }
+        ],
+        "returns": "Self"
+      },
+      "methods": {
+        "label": {
+          "parameters": [],
+          "returns": "str"
+        }
+      },
+      "properties": {
+        "description": "str",
+        "hazard": "str",
+        "indicator_id": "str",
+        "name": "str",
+        "operator": "Operator",
+        "parameter": "str",
+        "threshold": "float",
+        "units": "str",
+        "upper_tail": "bool",
+        "variable": "str"
+      }
+    },
+    "IndicatorResult": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "p",
+            "kind": "positional_or_keyword",
+            "annotation": "float"
+          },
+          {
+            "name": "median",
+            "kind": "positional_or_keyword",
+            "annotation": "float"
+          },
+          {
+            "name": "flags",
+            "kind": "positional_or_keyword",
+            "annotation": "list[str]",
+            "default": {
+              "factory": "list"
+            }
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "flags": "list[str]",
+        "median": "float",
+        "p": "float",
+        "return_period": "float"
+      }
+    },
+    "Level": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "score",
+            "kind": "positional_or_keyword",
+            "annotation": "int"
+          },
+          {
+            "name": "label",
+            "kind": "positional_or_keyword",
+            "annotation": "str"
+          },
+          {
+            "name": "p_min",
+            "kind": "positional_or_keyword",
+            "annotation": "float"
+          },
+          {
+            "name": "p_max",
+            "kind": "positional_or_keyword",
+            "annotation": "float"
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "label": "str",
+        "p_max": "float",
+        "p_min": "float",
+        "score": "int"
+      }
+    },
+    "Operator": {
+      "kind": "enum",
+      "members": {
+        "GT": ">",
+        "GE": ">=",
+        "LT": "<",
+        "LE": "<="
+      }
+    },
+    "Project": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "root",
+            "kind": "positional_or_keyword",
+            "annotation": "Path"
+          },
+          {
+            "name": "charter",
+            "kind": "positional_or_keyword",
+            "annotation": "Charter"
+          },
+          {
+            "name": "assets",
+            "kind": "positional_or_keyword",
+            "annotation": "list[Asset]"
+          },
+          {
+            "name": "elements",
+            "kind": "positional_or_keyword",
+            "annotation": "list[Element]"
+          },
+          {
+            "name": "indicators",
+            "kind": "positional_or_keyword",
+            "annotation": "list[Indicator]"
+          },
+          {
+            "name": "exposure_matrix",
+            "kind": "positional_or_keyword",
+            "annotation": "pandas.DataFrame"
+          }
+        ],
+        "returns": "Self"
+      },
+      "methods": {
+        "file_hash": {
+          "parameters": [
+            {
+              "name": "names",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[str]"
+            }
+          ],
+          "returns": "str"
+        },
+        "inputs_hash": {
+          "parameters": [],
+          "returns": "str"
+        },
+        "load": {
+          "parameters": [
+            {
+              "name": "root",
+              "kind": "positional_or_keyword",
+              "annotation": "Path | str"
+            }
+          ],
+          "returns": "Project",
+          "binding": "class"
+        },
+        "record": {
+          "parameters": [
+            {
+              "name": "step",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "details",
+              "kind": "positional_or_keyword",
+              "annotation": "Mapping[str, ManifestValue] | None",
+              "default": null
+            }
+          ],
+          "returns": "dict[str, ManifestValue]"
+        },
+        "scope_warnings": {
+          "parameters": [],
+          "returns": "list[str]"
+        }
+      },
+      "properties": {
+        "assets": "list[Asset]",
+        "charter": "Charter",
+        "elements": "list[Element]",
+        "exposure_matrix": "pandas.DataFrame",
+        "indicators": "list[Indicator]",
+        "out": "Path",
+        "profile_path": "Path",
+        "root": "Path",
+        "worksheet_path": "Path",
+        "xlsx_path": "Path"
+      }
+    },
+    "ProjectError": {
+      "kind": "exception",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "message",
+            "kind": "positional_or_keyword",
+            "annotation": "str"
+          }
+        ],
+        "returns": "Self"
+      }
+    },
+    "ProjectFile": {
+      "kind": "enum",
+      "members": {
+        "SUFFICIENCY_DECISIONS": "sufficiency_decisions.csv",
+        "CAPACITIES": "capacities.csv",
+        "ENGINEERING_REVIEW": "engineering_review.csv",
+        "ACTIONS": "actions.csv",
+        "ASSET_OVERRIDES": "asset_overrides.csv",
+        "GATES": "gates.yaml",
+        "WORKSHOPS": "workshops.yaml",
+        "HAZARD_CURVES": "outputs/hazard_curves.parquet",
+        "ARCHETYPES": "outputs/archetypes.parquet",
+        "ARCHETYPES_WORKBOOK": "outputs/archetypes.xlsx"
+      }
+    },
+    "Readiness": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "gate",
+            "kind": "positional_or_keyword",
+            "annotation": "Gate | str"
+          },
+          {
+            "name": "errors",
+            "kind": "positional_or_keyword",
+            "annotation": "list[str]",
+            "default": {
+              "factory": "list"
+            }
+          },
+          {
+            "name": "warnings",
+            "kind": "positional_or_keyword",
+            "annotation": "list[str]",
+            "default": {
+              "factory": "list"
+            }
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "errors": "list[str]",
+        "gate": "Gate | str",
+        "ready": "bool",
+        "warnings": "list[str]"
+      }
+    },
+    "RiskBand": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "label",
+            "kind": "keyword_only",
+            "annotation": "str"
+          },
+          {
+            "name": "min",
+            "kind": "keyword_only",
+            "annotation": "float"
+          },
+          {
+            "name": "max",
+            "kind": "keyword_only",
+            "annotation": "float"
+          },
+          {
+            "name": "action",
+            "kind": "keyword_only",
+            "annotation": "str",
+            "default": ""
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "action": "str",
+        "label": "str",
+        "max": "float",
+        "min": "float"
+      }
+    },
+    "ScaleFamily": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "name",
+            "kind": "positional_or_keyword",
+            "annotation": "str"
+          },
+          {
+            "name": "likelihood",
+            "kind": "positional_or_keyword",
+            "annotation": "tuple[Level, ...]"
+          },
+          {
+            "name": "consequence",
+            "kind": "positional_or_keyword",
+            "annotation": "tuple[tuple[int, str], ...]"
+          },
+          {
+            "name": "risk_bands",
+            "kind": "positional_or_keyword",
+            "annotation": "tuple[RiskBand, ...]"
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "c_max": "int",
+        "c_min": "int",
+        "consequence": "tuple[tuple[int, str], ...]",
+        "likelihood": "tuple[Level, ...]",
+        "name": "str",
+        "risk_bands": "tuple[RiskBand, ...]"
+      }
+    },
+    "ScaleKind": {
+      "kind": "enum",
+      "members": {
+        "PIEVC_0_7": "pievc_0_7",
+        "ISO_1_5": "iso_1_5"
+      }
+    },
+    "Scoring": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "spec",
+            "kind": "positional_or_keyword",
+            "annotation": "ScoringSpec"
+          }
+        ],
+        "returns": "Self"
+      },
+      "methods": {
+        "band": {
+          "parameters": [
+            {
+              "name": "risk",
+              "kind": "positional_or_keyword",
+              "annotation": "float | None"
+            }
+          ],
+          "returns": "RiskBand | None"
+        },
+        "band_order": {
+          "parameters": [],
+          "returns": "list[str]"
+        },
+        "composite": {
+          "parameters": [
+            {
+              "name": "scores",
+              "kind": "positional_or_keyword",
+              "annotation": "dict[str, float | None]"
+            }
+          ],
+          "returns": "int | None"
+        },
+        "criteria": {
+          "parameters": [],
+          "returns": "dict[str, dict[int, str]]"
+        },
+        "criteria_rows": {
+          "parameters": [],
+          "returns": "list[dict[str, int | str]]"
+        },
+        "likelihood": {
+          "parameters": [
+            {
+              "name": "p",
+              "kind": "positional_or_keyword",
+              "annotation": "float | None"
+            }
+          ],
+          "returns": "int | None"
+        },
+        "likelihood_label": {
+          "parameters": [
+            {
+              "name": "score",
+              "kind": "positional_or_keyword",
+              "annotation": "int"
+            }
+          ],
+          "returns": "str"
+        },
+        "risk": {
+          "parameters": [
+            {
+              "name": "likelihood",
+              "kind": "positional_or_keyword",
+              "annotation": "int | None"
+            },
+            {
+              "name": "consequence",
+              "kind": "positional_or_keyword",
+              "annotation": "int | None"
+            }
+          ],
+          "returns": "int | None",
+          "binding": "static"
+        },
+        "table_rows": {
+          "parameters": [],
+          "returns": "Sequence[dict[str, int | str]]"
+        },
+        "valid_consequence": {
+          "parameters": [
+            {
+              "name": "c",
+              "kind": "positional_or_keyword",
+              "annotation": "str | float | None"
+            }
+          ],
+          "returns": "bool"
+        }
+      }
+    },
+    "ScoringSpec": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "family",
+            "kind": "keyword_only",
+            "annotation": "ScaleKind",
+            "default": {
+              "enum": "ScaleKind.PIEVC_0_7"
+            }
+          },
+          {
+            "name": "consequence_dimensions",
+            "kind": "keyword_only",
+            "annotation": "list[str]",
+            "default": [
+              "safety",
+              "service",
+              "financial",
+              "environment"
+            ]
+          },
+          {
+            "name": "composite",
+            "kind": "keyword_only",
+            "annotation": "Composite",
+            "default": {
+              "enum": "Composite.MAX"
+            }
+          },
+          {
+            "name": "weights",
+            "kind": "keyword_only",
+            "annotation": "dict[str, float]",
+            "default": {
+              "factory": "dict"
+            }
+          },
+          {
+            "name": "risk_bands",
+            "kind": "keyword_only",
+            "annotation": "list[RiskBand] | None",
+            "default": null
+          },
+          {
+            "name": "consequence_criteria",
+            "kind": "keyword_only",
+            "annotation": "dict[str, dict[int, str]]",
+            "default": {
+              "factory": "dict"
+            }
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "composite": "Composite",
+        "consequence_criteria": "dict[str, dict[int, str]]",
+        "consequence_dimensions": "list[str]",
+        "family": "ScaleKind",
+        "risk_bands": "list[RiskBand] | None",
+        "weights": "dict[str, float]"
+      }
+    },
+    "Severity": {
+      "kind": "enum",
+      "members": {
+        "BLOCKER": "blocker",
+        "LIMITATION": "limitation",
+        "INFO": "info"
+      }
+    },
+    "SufficiencySpec": {
+      "kind": "class",
+      "external_bases": [
+        "pydantic.BaseModel"
+      ],
+      "constructor": {
+        "parameters": [
+          {
+            "name": "temporal_neighbours",
+            "kind": "keyword_only",
+            "annotation": "bool | None",
+            "default": null
+          },
+          {
+            "name": "spatial_ring",
+            "kind": "keyword_only",
+            "annotation": "bool",
+            "default": false
+          },
+          {
+            "name": "band_margin",
+            "kind": "keyword_only",
+            "annotation": "float",
+            "default": 0.25
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "band_margin": "float",
+        "spatial_ring": "bool",
+        "temporal_neighbours": "bool | None"
+      }
+    },
+    "TableSource": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "path",
+            "kind": "positional_or_keyword",
+            "annotation": "Path"
+          }
+        ],
+        "returns": "Self"
+      },
+      "methods": {
+        "data_version": {
+          "parameters": [],
+          "returns": "str"
+        },
+        "quantiles": {
+          "parameters": [
+            {
+              "name": "assets",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[Asset]"
+            },
+            {
+              "name": "variable",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "scenario",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "window",
+              "kind": "positional_or_keyword",
+              "annotation": "Window"
+            },
+            {
+              "name": "qs",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[float]"
+            }
+          ],
+          "returns": "pandas.DataFrame"
+        },
+        "windows": {
+          "parameters": [
+            {
+              "name": "variable",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            },
+            {
+              "name": "scenario",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            }
+          ],
+          "returns": "list[Window]"
+        }
+      },
+      "properties": {
+        "name": "str"
+      }
+    },
+    "Tier": {
+      "kind": "enum",
+      "members": {
+        "HLSG": "hlsg",
+        "FULL": "full",
+        "PORTFOLIO": "portfolio"
+      }
+    },
+    "Timing": {
+      "kind": "enum",
+      "members": {
+        "IMMEDIATE": "immediate",
+        "SHORT": "short",
+        "MEDIUM": "medium",
+        "LONG": "long"
+      }
+    },
+    "Treatment": {
+      "kind": "enum",
+      "members": {
+        "DESIGN_CHANGE": "design_change",
+        "RETROFIT": "retrofit",
+        "OPERATIONAL": "operational",
+        "MAINTENANCE": "maintenance",
+        "MANAGEMENT_POLICY": "management_policy",
+        "MONITORING": "monitoring",
+        "FURTHER_STUDY": "further_study",
+        "ACCEPT": "accept"
+      }
+    },
+    "Validation": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "errors",
+            "kind": "positional_or_keyword",
+            "annotation": "list[str]",
+            "default": {
+              "factory": "list"
+            }
+          },
+          {
+            "name": "warnings",
+            "kind": "positional_or_keyword",
+            "annotation": "list[str]",
+            "default": {
+              "factory": "list"
+            }
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "errors": "list[str]",
+        "ok": "bool",
+        "warnings": "list[str]"
+      }
+    },
+    "Window": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "start",
+            "kind": "positional_or_keyword",
+            "annotation": "int"
+          },
+          {
+            "name": "end",
+            "kind": "positional_or_keyword",
+            "annotation": "int"
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "end": "int",
+        "mid": "float",
+        "start": "int"
+      }
+    },
+    "analyse_engineering": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "profile",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "tuple[pandas.DataFrame, list[str]]"
+    },
+    "applicable_gates": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        }
+      ],
+      "returns": "tuple[Gate, ...]"
+    },
+    "apply_archetypes": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "arch",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "tuple[pandas.DataFrame, Validation]"
+    },
+    "assess_sufficiency": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "profile",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "list[Finding]"
+    },
+    "asset_ranking": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "build_archetypes": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "previous",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame | None",
+          "default": null
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "build_profile": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "source",
+          "kind": "positional_or_keyword",
+          "annotation": "HazardSource"
+        },
+        {
+          "name": "curves_out",
+          "kind": "positional_or_keyword",
+          "annotation": "list[pandas.DataFrame] | None",
+          "default": null
+        }
+      ],
+      "returns": "tuple[pandas.DataFrame, list[str]]"
+    },
+    "build_worksheet": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "profile",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "previous",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame | None",
+          "default": null
+        }
+      ],
+      "returns": "tuple[pandas.DataFrame, list[str]]"
+    },
+    "by_class": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "by_hazard": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "candidate_bands": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        }
+      ],
+      "returns": "list[str]"
+    },
+    "check_engineering": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "eng",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "tuple[list[str], list[str]]"
+    },
+    "check_gate": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "gate",
+          "kind": "positional_or_keyword",
+          "annotation": "Gate | str"
+        }
+      ],
+      "returns": "Readiness"
+    },
+    "cover_bands": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        }
+      ],
+      "returns": "list[str]"
+    },
+    "engineering_candidates": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "profile",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "evaluate_actions": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "eng",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame | None",
+          "default": null
+        }
+      ],
+      "returns": "tuple[pandas.DataFrame, pandas.DataFrame, Validation]"
+    },
+    "expand_elements": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "assets",
+          "kind": "positional_or_keyword",
+          "annotation": "Sequence[Asset]"
+        },
+        {
+          "name": "existing",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame | None"
+        },
+        {
+          "name": "library",
+          "kind": "positional_or_keyword",
+          "annotation": "Mapping[str, list[ElementTemplate]]"
+        },
+        {
+          "name": "tier",
+          "kind": "positional_or_keyword",
+          "annotation": "Tier | str"
+        }
+      ],
+      "returns": "tuple[pandas.DataFrame, list[str]]"
+    },
+    "export_workbook": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "profile",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "path",
+          "kind": "positional_or_keyword",
+          "annotation": "Path | None",
+          "default": null
+        }
+      ],
+      "returns": "Path"
+    },
+    "findings_frame": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "findings",
+          "kind": "positional_or_keyword",
+          "annotation": "list[Finding]"
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "gate_state": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "gate",
+          "kind": "positional_or_keyword",
+          "annotation": "Gate | str"
+        }
+      ],
+      "returns": "GateState"
+    },
+    "import_workbook": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "path",
+          "kind": "positional_or_keyword",
+          "annotation": "Path"
+        },
+        {
+          "name": "canonical",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "ImportResult"
+    },
+    "indicator_probability": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "q",
+          "kind": "positional_or_keyword",
+          "annotation": "QuantileSamples"
+        },
+        {
+          "name": "v",
+          "kind": "positional_or_keyword",
+          "annotation": "QuantileSamples"
+        },
+        {
+          "name": "operator",
+          "kind": "positional_or_keyword",
+          "annotation": "Operator | str"
+        },
+        {
+          "name": "threshold",
+          "kind": "positional_or_keyword",
+          "annotation": "float"
+        }
+      ],
+      "returns": "IndicatorResult"
+    },
+    "init_actions": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "eng",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame | None",
+          "default": null
+        }
+      ],
+      "returns": "int"
+    },
+    "init_project": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "root",
+          "kind": "positional_or_keyword",
+          "annotation": "Path | str"
+        },
+        {
+          "name": "name",
+          "kind": "positional_or_keyword",
+          "annotation": "str"
+        },
+        {
+          "name": "tier",
+          "kind": "positional_or_keyword",
+          "annotation": "Tier | str",
+          "default": {
+            "enum": "Tier.HLSG"
+          }
+        },
+        {
+          "name": "force",
+          "kind": "positional_or_keyword",
+          "annotation": "bool",
+          "default": false
+        }
+      ],
+      "returns": "Path"
+    },
+    "latest_signoff": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "gate",
+          "kind": "positional_or_keyword",
+          "annotation": "Gate | str"
+        }
+      ],
+      "returns": "dict[str, str | list[str]] | None"
+    },
+    "limitations": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "findings",
+          "kind": "positional_or_keyword",
+          "annotation": "list[Finding]"
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "load_library": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project_root",
+          "kind": "positional_or_keyword",
+          "annotation": "Path | None",
+          "default": null
+        }
+      ],
+      "returns": "dict[str, list[ElementTemplate]]"
+    },
+    "load_overrides": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "log_workshop": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "session",
+          "kind": "positional_or_keyword",
+          "annotation": "str"
+        },
+        {
+          "name": "participants",
+          "kind": "positional_or_keyword",
+          "annotation": "list[str]"
+        },
+        {
+          "name": "file",
+          "kind": "positional_or_keyword",
+          "annotation": "str"
+        },
+        {
+          "name": "changes",
+          "kind": "positional_or_keyword",
+          "annotation": "int"
+        }
+      ],
+      "returns": "None"
+    },
+    "make_source": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "charter",
+          "kind": "positional_or_keyword",
+          "annotation": "Charter"
+        },
+        {
+          "name": "project_dir",
+          "kind": "positional_or_keyword",
+          "annotation": "Path"
+        },
+        {
+          "name": "cache",
+          "kind": "positional_or_keyword",
+          "annotation": "bool",
+          "default": true
+        }
+      ],
+      "returns": "HazardSource"
+    },
+    "profile_is_current": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        }
+      ],
+      "returns": "bool"
+    },
+    "profile_meta": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        }
+      ],
+      "returns": "dict[str, str]"
+    },
+    "quantile": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "q",
+          "kind": "positional_or_keyword",
+          "annotation": "QuantileSamples"
+        },
+        {
+          "name": "v",
+          "kind": "positional_or_keyword",
+          "annotation": "QuantileSamples"
+        },
+        {
+          "name": "qt",
+          "kind": "positional_or_keyword",
+          "annotation": "float"
+        }
+      ],
+      "returns": "tuple[float, list[str]]"
+    },
+    "residual_matrix": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "reg",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "response_risks": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "eng",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame | None",
+          "default": null
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "score_worksheet": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "scoring",
+          "kind": "positional_or_keyword",
+          "annotation": "Scoring | None",
+          "default": null
+        }
+      ],
+      "returns": "pandas.DataFrame"
+    },
+    "sign_gate": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "gate",
+          "kind": "positional_or_keyword",
+          "annotation": "Gate | str"
+        },
+        {
+          "name": "by",
+          "kind": "positional_or_keyword",
+          "annotation": "str"
+        },
+        {
+          "name": "role",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": ""
+        },
+        {
+          "name": "note",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": ""
+        },
+        {
+          "name": "override",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": ""
+        }
+      ],
+      "returns": "dict[str, str | list[str]]"
+    },
+    "signoffs": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        }
+      ],
+      "returns": "list[dict[str, str | list[str]]]"
+    },
+    "summary": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "dict[str, int]"
+    },
+    "validate": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "ws",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "Validation"
+    },
+    "workshops": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        }
+      ],
+      "returns": "list[dict[str, str | int | list[str]]]"
+    },
+    "write_profile": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "profile",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        },
+        {
+          "name": "data_version",
+          "kind": "positional_or_keyword",
+          "annotation": "str"
+        },
+        {
+          "name": "curves",
+          "kind": "positional_or_keyword",
+          "annotation": "list[pandas.DataFrame] | None",
+          "default": null
+        }
+      ],
+      "returns": "None"
+    },
+    "write_review_template": {
+      "kind": "function",
+      "parameters": [
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "Project"
+        },
+        {
+          "name": "eng",
+          "kind": "positional_or_keyword",
+          "annotation": "pandas.DataFrame"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "type_aliases": {
+    "ElementTemplate": "dict[str, str | bool]",
+    "FloatArray": "numpy.typing.NDArray[numpy.float64]",
+    "ManifestValue": "str | int | float | bool | None",
+    "QuantileSamples": "Sequence[float] | numpy.typing.NDArray[numpy.float64] | pandas.Series[float]"
+  },
+  "external_modules": [
+    "numpy",
+    "numpy.typing",
+    "pandas",
+    "pydantic"
+  ],
+  "external_types": [
+    "numpy.float64",
+    "numpy.typing.NDArray",
+    "pandas.DataFrame",
+    "pandas.Series",
+    "pydantic.BaseModel"
+  ],
+  "naming": {
+    "one_name_per_concept": true,
+    "closed_choices_require_enums": true
+  },
+  "semantics": {
+    "engine_scope": "deterministic PIEVC chain and sign-off records; no reports",
+    "records": "parquet, csv and the workshop xlsx under the project directory"
+  }
+}

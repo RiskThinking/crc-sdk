@@ -46,7 +46,7 @@ from ._runtime import (
 from ._schema import dataset_arrow_schema
 
 if TYPE_CHECKING:
-    import pandas  # type: ignore[import-untyped]
+    import pandas
 
 MetadataT = TypeVar("MetadataT", bound=ArtifactMetadata)
 ArtifactT = TypeVar("ArtifactT", covariant=True)
@@ -195,7 +195,7 @@ class ReadResult(Generic[MetadataT]):
         raise CapabilityError("Temporal aggregation requires observations")
 
     def to_pandas(self) -> pandas.DataFrame:
-        frame = self.table.to_pandas()
+        frame: pandas.DataFrame = self.table.to_pandas()
         frame.attrs["crc"] = json.loads(self.metadata.to_json())
         frame.attrs["crc_report"] = self.report._document()
         return frame

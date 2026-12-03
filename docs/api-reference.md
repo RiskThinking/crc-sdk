@@ -64,7 +64,11 @@ effective cache and resource settings without I/O.
 ## Verify declarations and installed packages
 
 [`public-api.json`](../crc_sdk/contracts/api/public-api.json) declares exports,
-signatures, enum members, and removals.
+signatures, enum members, and removals. It also lists the optional public
+modules under `submodules`. Each optional module has its own contract, such as
+[`pievc-api.json`](../crc_sdk/contracts/api/pievc-api.json) for `crc_sdk.pievc`.
+That contract follows the same export rules, names its installation extra, and
+may not reuse a root export name.
 [`release.json`](../crc_sdk/contracts/api/release.json) records package and
 artifact versions.
 

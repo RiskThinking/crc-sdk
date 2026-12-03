@@ -1,0 +1,321 @@
+"""Hazard sources: per-asset annual-distribution quantiles for a variable and window.
+
+Every source answers the same question -- "for these assets, what is the annual value of
+<variable> at exceedance-quantile q, in window W under scenario S?" -- as a long table:
+
+    asset_id, support_id, q, value          (value in raw source units)
+
+Two backends:
+
+* ``CrcOpenSource`` -- the public CRC Open release through :class:`crc_sdk.CRCOpen`.
+  Arbitrary return periods are accepted, so q is sampled as T = 1 / (1 - q).
+* ``TableSource``   -- a parquet/CSV of pre-computed quantiles (offline runs, tests, or
+  another archive such as the obs-anchored OCN return levels).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+import pandas as pd
+
+from .._assets import Assets, PointColumns
+from .._crc_open import CRCOpen
+from .._declarations import Period
+from .._evaluation_spatial import SpatialMatch
+from .._inspection import Bounds
+from ._models import Asset, Charter
+
+
+@dataclass(frozen=True)
+class Window:
+    start: int
+    end: int
+
+    @property
+    def mid(self) -> float:
+        return (self.start + self.end) / 2
+
+    def __str__(self) -> str:
+        return f"{self.start}-{self.end}"
+
+
+_Series = tuple[str, str | None, Window, Period]
+
+
+class HazardSource(Protocol):
+    name: str
+
+    def data_version(self) -> str: ...
+    def windows(self, variable: str, scenario: str) -> list[Window]: ...
+    def quantiles(
+        self,
+        assets: Sequence[Asset],
+        variable: str,
+        scenario: str,
+        window: Window,
+        qs: Sequence[float],
+    ) -> pd.DataFrame: ...
+
+
+def resolve_window(
+    windows: Sequence[Window], target: int | None
+) -> tuple[Window, list[str]]:
+    """Pick the window for a target year (None = earliest). Returns (window, flags)."""
+    if not windows:
+        raise LookupError("source serves no windows for this variable/scenario")
+    ws = sorted(windows, key=lambda w: (w.start, w.end))
+    if target is None:
+        return ws[0], []
+    w = min(ws, key=lambda w: (abs(w.mid - target), -w.start))
+    flags = []
+    if target > ws[-1].end:
+        flags.append(f"horizon {target} beyond latest window {ws[-1]}")
+    elif abs(w.mid - target) > 5:
+        flags.append(f"nearest window {w} is {abs(w.mid - target):.0f} y from {target}")
+    return w, flags
+
+
+# --------------------------------------------------------------------------- CRC Open
+class CrcOpenSource:
+    name: str = "crc_open"
+
+    def __init__(self, catalog: str | None = None) -> None:
+        self.catalog = catalog
+        self._series: list[_Series] | None = None
+
+    def _src(self) -> CRCOpen:
+        return CRCOpen(catalog=self.catalog) if self.catalog else CRCOpen()
+
+    def data_version(self) -> str:
+        return f"crc-open:{self.catalog or 'public'}"
+
+    def _all_series(self) -> list[_Series]:
+        if self._series is None:
+            out: list[_Series] = []
+            for s in self._src().inspect().series:
+                if (
+                    s.variable is None
+                    or s.period is None
+                    or s.period.start is None
+                    or s.period.end is None
+                ):
+                    continue
+                out.append(
+                    (
+                        s.variable.id.split(":")[-1],
+                        s.scenario.id if s.scenario else None,
+                        Window(int(s.period.start), int(s.period.end)),
+                        s.period,
+                    )
+                )
+            self._series = out
+        return self._series
+
+    def windows(self, variable: str, scenario: str) -> list[Window]:
+        return sorted(
+            {
+                w
+                for v, sc, w, _ in self._all_series()
+                if v == variable and sc in (scenario, None)
+            },
+            key=lambda w: (w.start, w.end),
+        )
+
+    def _period(self, variable: str, scenario: str, window: Window) -> Period:
+        for v, sc, w, p in self._all_series():
+            if v == variable and sc in (scenario, None) and w == window:
+                return p
+        raise LookupError(f"no CRC Open series {variable}/{scenario}/{window}")
+
+    def quantiles(
+        self,
+        assets: Sequence[Asset],
+        variable: str,
+        scenario: str,
+        window: Window,
+        qs: Sequence[float],
+    ) -> pd.DataFrame:
+        lats = [a.lat for a in assets]
+        lons = [a.lon for a in assets]
+        pad = 0.1
+        area = Bounds(
+            west=min(lons) - pad,
+            south=min(lats) - pad,
+            east=max(lons) + pad,
+            north=max(lats) + pad,
+        )
+        rps = [1.0 / (1.0 - q) for q in qs]
+        book = Assets(
+            {
+                "asset_id": [a.asset_id for a in assets],
+                "longitude": lons,
+                "latitude": lats,
+            },
+            location=PointColumns(longitude="longitude", latitude="latitude"),
+        )
+        table = (
+            self._src()
+            .select(area=area, variables=f"crc:{variable}", scenarios=scenario)
+            .select(periods=self._period(variable, scenario, window))
+            .evaluate(book, spatial=SpatialMatch.covering())
+            .return_periods(rps)
+            .read()
+            .table
+        )
+        df: pd.DataFrame = table.select(
+            ["asset_id", "support_id", "query_value", "value", "failure"]
+        ).to_pandas()
+        ok = df["failure"].isna() & df["value"].notna()
+        df = df[ok].copy()
+        df["q"] = 1.0 - 1.0 / df["query_value"].astype(float)
+        # map back exactly onto the requested grid (float round-trip noise)
+        grid = np.asarray(qs, dtype=float)
+        df["q"] = grid[
+            np.abs(df["q"].to_numpy()[:, None] - grid[None, :]).argmin(axis=1)
+        ]
+        df["asset_id"] = df["asset_id"].astype(str)
+        return df[["asset_id", "support_id", "q", "value"]].reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------- table
+class TableSource:
+    """Quantiles from a file with columns: variable, scenario, window_start,
+    window_end, (asset_id | h3_r5), q, value[, support_id]."""
+
+    name: str = "table"
+
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
+        df = (
+            pd.read_parquet(self.path)
+            if self.path.suffix == ".parquet"
+            else pd.read_csv(self.path)
+        )
+        need = {"variable", "scenario", "window_start", "window_end", "q", "value"}
+        miss = need - set(df.columns)
+        if miss or not ({"asset_id", "h3_r5"} & set(df.columns)):
+            raise ValueError(
+                f"{self.path}: missing columns {sorted(miss) or ''} "
+                "(+ one of asset_id / h3_r5)"
+            )
+        self.df = df
+
+    def data_version(self) -> str:
+        h = hashlib.sha1(self.path.read_bytes()).hexdigest()[:12]
+        return f"table:{self.path.name}:{h}"
+
+    def windows(self, variable: str, scenario: str) -> list[Window]:
+        d = self.df[(self.df.variable == variable) & (self.df.scenario == scenario)]
+        return sorted(
+            {Window(int(a), int(b)) for a, b in zip(d.window_start, d.window_end)},
+            key=lambda w: (w.start, w.end),
+        )
+
+    def quantiles(
+        self,
+        assets: Sequence[Asset],
+        variable: str,
+        scenario: str,
+        window: Window,
+        qs: Sequence[float],
+    ) -> pd.DataFrame:
+        d = self.df[
+            (self.df.variable == variable)
+            & (self.df.scenario == scenario)
+            & (self.df.window_start == window.start)
+            & (self.df.window_end == window.end)
+        ]
+        rows: list[dict[str, str | float]] = []
+        for a in assets:
+            if "asset_id" in d.columns and (d.asset_id.astype(str) == a.asset_id).any():
+                sub, sup = (
+                    d[d.asset_id.astype(str) == a.asset_id],
+                    f"asset:{a.asset_id}",
+                )
+            elif "h3_r5" in d.columns and a.h3_r5 and (d.h3_r5 == a.h3_r5).any():
+                sub, sup = d[d.h3_r5 == a.h3_r5], f"h3:{a.h3_r5}"
+            else:
+                continue
+            for q, v in zip(sub.q, sub.value):
+                rows.append(
+                    {
+                        "asset_id": a.asset_id,
+                        "support_id": sup,
+                        "q": float(q),
+                        "value": float(v),
+                    }
+                )
+        return pd.DataFrame(rows, columns=["asset_id", "support_id", "q", "value"])
+
+
+# --------------------------------------------------------------------------- cache
+class CachedSource:
+    """Wrap a source with an on-disk parquet cache keyed by every query input."""
+
+    def __init__(self, inner: HazardSource, cache_dir: Path) -> None:
+        self.inner = inner
+        self.name = inner.name
+        self.cache_dir = Path(cache_dir)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self._version: str | None = None
+        self._windows: dict[tuple[str, str], list[Window]] = {}
+
+    def data_version(self) -> str:
+        if self._version is None:
+            self._version = self.inner.data_version()
+        return self._version
+
+    def windows(self, variable: str, scenario: str) -> list[Window]:
+        key = (variable, scenario)
+        if key not in self._windows:
+            self._windows[key] = self.inner.windows(variable, scenario)
+        return self._windows[key]
+
+    def quantiles(
+        self,
+        assets: Sequence[Asset],
+        variable: str,
+        scenario: str,
+        window: Window,
+        qs: Sequence[float],
+    ) -> pd.DataFrame:
+        key = json.dumps(
+            {
+                "v": self.data_version(),
+                "var": variable,
+                "sc": scenario,
+                "w": str(window),
+                "qs": [round(q, 6) for q in qs],
+                "pts": sorted(
+                    (a.asset_id, round(a.lat, 6), round(a.lon, 6)) for a in assets
+                ),
+            },
+            sort_keys=True,
+        )
+        digest = hashlib.sha1(key.encode()).hexdigest()[:16]
+        f = self.cache_dir / f"{variable}_{window}_{digest}.parquet"
+        if f.exists():
+            return pd.read_parquet(f)
+        df = self.inner.quantiles(assets, variable, scenario, window, qs)
+        df.to_parquet(f, index=False)
+        return df
+
+
+def make_source(
+    charter: Charter, project_dir: Path, cache: bool = True
+) -> HazardSource:
+    h = charter.hazard
+    if h.source == "table":
+        if not h.table_path:
+            raise ValueError("hazard.source=table requires hazard.table_path")
+        src: HazardSource = TableSource(Path(project_dir) / h.table_path)
+    else:
+        src = CrcOpenSource(h.catalog)
+    return CachedSource(src, Path(project_dir) / "cache") if cache else src
