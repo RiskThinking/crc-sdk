@@ -2,6 +2,10 @@
 
 Static validation reads only contract files and package metadata. Runtime
 validation is a release requirement and checks the complete declared surface.
+
+The root contract declares ``crc_sdk``. Optional workflow modules that need an
+extra (``crc_sdk.pievc``) are listed under ``submodules`` and declared in their
+own contract file with the same export rules.
 """
 
 from __future__ import annotations
@@ -21,7 +25,16 @@ from enum import Enum
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import Any, ForwardRef, Literal, TypeVar, Union, get_args, get_origin
+from typing import (
+    Annotated,
+    Any,
+    ForwardRef,
+    Literal,
+    TypeVar,
+    Union,
+    get_args,
+    get_origin,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "crc_sdk"
@@ -75,23 +88,40 @@ def require(condition: bool, message: str) -> None:
         raise ContractError(message)
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        require(key not in result, f"duplicate JSON field: {key}")
+        result[key] = value
+    return result
+
+
+def _read_contract(directory: Path | Traversable, name: str) -> dict[str, Any]:
+    value = json.loads(
+        directory.joinpath(name).read_text(), object_pairs_hook=_unique_object
+    )
+    require(isinstance(value, dict), f"{name}: contract must be an object")
+    assert isinstance(value, dict)
+    return value
+
+
 def load_contracts(
     directory: Path | Traversable = CONTRACTS,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-        result: dict[str, Any] = {}
-        for key, value in pairs:
-            require(key not in result, f"duplicate JSON field: {key}")
-            result[key] = value
-        return result
+    return (
+        _read_contract(directory, "public-api.json"),
+        _read_contract(directory, "release.json"),
+    )
 
-    values = [
-        json.loads(
-            directory.joinpath(name).read_text(), object_pairs_hook=unique_object
-        )
-        for name in ("public-api.json", "release.json")
-    ]
-    return values[0], values[1]
+
+def load_module_contracts(
+    contract: Mapping[str, Any], directory: Path | Traversable = CONTRACTS
+) -> dict[str, dict[str, Any]]:
+    """Contracts of the optional public modules the root contract lists."""
+    return {
+        module: _read_contract(directory, file_name)
+        for module, file_name in contract.get("submodules", {}).items()
+    }
 
 
 def _annotation(expression: object, known: set[str], where: str) -> None:
@@ -180,7 +210,15 @@ def _signature(value: Mapping[str, Any], known: set[str], where: str) -> None:
             default = parameter["default"]
             if isinstance(default, dict):
                 require(
-                    set(default) in ({"enum"}, {"sentinel"}, {"tuple"}),
+                    set(default)
+                    in (
+                        {"enum"},
+                        {"sentinel"},
+                        {"tuple"},
+                        {"instance"},
+                        {"mapping"},
+                        {"factory"},
+                    ),
                     f"{where}.{name}: invalid structured default",
                 )
                 if "enum" in default:
@@ -192,8 +230,37 @@ def _signature(value: Mapping[str, Any], known: set[str], where: str) -> None:
                     require(reference in known, f"{where}.{name}: unknown enum default")
                 elif "tuple" in default:
                     require(
-                        default["tuple"] == [],
-                        f"{where}.{name}: only an empty tuple default is supported",
+                        isinstance(default["tuple"], list)
+                        and all(
+                            isinstance(item, (str, int, float, bool))
+                            for item in default["tuple"]
+                        ),
+                        f"{where}.{name}: tuple defaults hold scalar values",
+                    )
+                elif "instance" in default:
+                    # A default record built from a declared class with no
+                    # arguments, e.g. a settings model nested in another one.
+                    require(
+                        default["instance"] in known,
+                        f"{where}.{name}: unknown instance default",
+                    )
+                elif "factory" in default:
+                    # A record field filled by a zero-argument factory, e.g. an
+                    # empty list per instance.
+                    require(
+                        default["factory"] in known,
+                        f"{where}.{name}: unknown default factory",
+                    )
+                elif "mapping" in default:
+                    mapping = default["mapping"]
+                    require(
+                        isinstance(mapping, dict)
+                        and all(
+                            isinstance(key, str)
+                            and isinstance(item, (str, int, float, bool))
+                            for key, item in mapping.items()
+                        ),
+                        f"{where}.{name}: mapping defaults hold scalar values",
                     )
                 else:
                     require(
@@ -207,6 +274,94 @@ def _signature(value: Mapping[str, Any], known: set[str], where: str) -> None:
                     f"{where}.{name}: unsupported default",
                 )
     _annotation(value.get("returns"), known, f"{where}.return")
+
+
+def _validate_exports(
+    exports: Mapping[str, Any],
+    known: set[str],
+    external_types: frozenset[str] | set[str] = frozenset(),
+) -> None:
+    for name, value in exports.items():
+        require(isinstance(value, dict), f"{name}: declaration must be an object")
+        require(value.get("kind") in EXPORT_KINDS, f"{name}: invalid declaration kind")
+        require(
+            set(value)
+            <= {
+                "kind",
+                "constructor",
+                "methods",
+                "properties",
+                "inherits",
+                "members",
+                "nested_enums",
+                "generic_parameters",
+                "parameters",
+                "returns",
+                "external_bases",
+            },
+            f"{name}: unknown declaration field",
+        )
+        if value["kind"] == "function":
+            require(
+                set(value) == {"kind", "parameters", "returns"},
+                f"{name}: invalid function declaration",
+            )
+            _signature(
+                {"parameters": value["parameters"], "returns": value["returns"]},
+                known,
+                name,
+            )
+            continue
+        require(
+            not {"parameters", "returns"} & set(value),
+            f"{name}: call signature belongs to a function",
+        )
+        if value["kind"] == "enum":
+            members = value.get("members")
+            require(isinstance(members, dict) and bool(members), f"{name}: empty enum")
+            assert isinstance(members, dict)
+            require(
+                all(key.isidentifier() and key == key.upper() for key in members),
+                f"{name}: enum names must be uppercase identifiers",
+            )
+            encoded = [json.dumps(item, sort_keys=True) for item in members.values()]
+            require(
+                len(encoded) == len(set(encoded)), f"{name}: enum aliases are forbidden"
+            )
+        for base in value.get("external_bases", []):
+            require(
+                base in external_types,
+                f"{name}: external base {base} is not a declared external type",
+            )
+        for parent in value.get("inherits", []):
+            require(
+                parent in exports and parent != name,
+                f"{name}: unknown or recursive base",
+            )
+        if "constructor" in value:
+            _signature(value["constructor"], known, f"{name}.__init__")
+        methods = value.get("methods", {})
+        properties = value.get("properties", {})
+        require(
+            not set(methods) & set(properties),
+            f"{name}: method/property name collision",
+        )
+        for method_name, signature in methods.items():
+            require(method_name.isidentifier(), f"{name}: invalid method name")
+            _signature(signature, known, f"{name}.{method_name}")
+        for property_name, annotation in properties.items():
+            require(property_name.isidentifier(), f"{name}: invalid property name")
+            _annotation(annotation, known, f"{name}.{property_name}")
+        for nested_name, nested in value.get("nested_enums", {}).items():
+            require(
+                nested_name.isidentifier() and nested.get("kind") == "enum",
+                f"{name}: invalid nested enum",
+            )
+            members = nested.get("members", {})
+            require(
+                bool(members) and len(members) == len(set(members.values())),
+                f"{name}.{nested_name}: empty enum or aliases",
+            )
 
 
 def validate_contract(contract: dict[str, Any], release: dict[str, Any]) -> None:
@@ -229,9 +384,22 @@ def validate_contract(contract: dict[str, Any], release: dict[str, Any]) -> None
             "removals",
             "provider_indicators",
             "catalog_reference_rules",
+            "submodules",
         },
         "unknown API contract field",
     )
+    for module, file_name in contract.get("submodules", {}).items():
+        require(
+            module.startswith("crc_sdk.")
+            and all(part.isidentifier() for part in module.split("."))
+            and not any(part.startswith("_") for part in module.split(".")),
+            f"{module}: invalid public submodule",
+        )
+        require(
+            isinstance(file_name, str)
+            and re.fullmatch(r"[a-z0-9-]+-api\.json", file_name) is not None,
+            f"{module}: invalid submodule contract file name",
+        )
     require(contract.get("schema_version") == "1.0", "unsupported API contract schema")
     require(contract.get("package") == "crc-sdk", "wrong package owner")
     require(contract.get("canonical_module") == "crc_sdk", "wrong canonical import")
@@ -308,81 +476,7 @@ def validate_contract(contract: dict[str, Any], release: dict[str, Any]) -> None
             _signature(signature, known, f"{name}.{method_name}")
         for field_name, expression in protocol.get("properties", {}).items():
             _annotation(expression, known, f"{name}.{field_name}")
-    for name, value in exports.items():
-        require(isinstance(value, dict), f"{name}: declaration must be an object")
-        require(value.get("kind") in EXPORT_KINDS, f"{name}: invalid declaration kind")
-        require(
-            set(value)
-            <= {
-                "kind",
-                "constructor",
-                "methods",
-                "properties",
-                "inherits",
-                "members",
-                "nested_enums",
-                "generic_parameters",
-                "parameters",
-                "returns",
-            },
-            f"{name}: unknown declaration field",
-        )
-        if value["kind"] == "function":
-            require(
-                set(value) == {"kind", "parameters", "returns"},
-                f"{name}: invalid function declaration",
-            )
-            _signature(
-                {"parameters": value["parameters"], "returns": value["returns"]},
-                known,
-                name,
-            )
-            continue
-        require(
-            not {"parameters", "returns"} & set(value),
-            f"{name}: call signature belongs to a function",
-        )
-        if value["kind"] == "enum":
-            members = value.get("members")
-            require(isinstance(members, dict) and bool(members), f"{name}: empty enum")
-            assert isinstance(members, dict)
-            require(
-                all(key.isidentifier() and key == key.upper() for key in members),
-                f"{name}: enum names must be uppercase identifiers",
-            )
-            encoded = [json.dumps(item, sort_keys=True) for item in members.values()]
-            require(
-                len(encoded) == len(set(encoded)), f"{name}: enum aliases are forbidden"
-            )
-        for parent in value.get("inherits", []):
-            require(
-                parent in exports and parent != name,
-                f"{name}: unknown or recursive base",
-            )
-        if "constructor" in value:
-            _signature(value["constructor"], known, f"{name}.__init__")
-        methods = value.get("methods", {})
-        properties = value.get("properties", {})
-        require(
-            not set(methods) & set(properties),
-            f"{name}: method/property name collision",
-        )
-        for method_name, signature in methods.items():
-            require(method_name.isidentifier(), f"{name}: invalid method name")
-            _signature(signature, known, f"{name}.{method_name}")
-        for property_name, annotation in properties.items():
-            require(property_name.isidentifier(), f"{name}: invalid property name")
-            _annotation(annotation, known, f"{name}.{property_name}")
-        for nested_name, nested in value.get("nested_enums", {}).items():
-            require(
-                nested_name.isidentifier() and nested.get("kind") == "enum",
-                f"{name}: invalid nested enum",
-            )
-            members = nested.get("members", {})
-            require(
-                bool(members) and len(members) == len(set(members.values())),
-                f"{name}.{nested_name}: empty enum or aliases",
-            )
+    _validate_exports(exports, known)
     # Resolve inheritance now so cycles cannot hide a missing contract.
     for name in exports:
         expanded_members(exports, name)
@@ -426,7 +520,82 @@ def validate_contract(contract: dict[str, Any], release: dict[str, Any]) -> None
         )
 
 
+MODULE_CONTRACT_FIELDS = {
+    "schema_version",
+    "package",
+    "module",
+    "extra",
+    "exports",
+    "type_aliases",
+    "external_modules",
+    "external_types",
+    "naming",
+    "semantics",
+}
+
+
+def validate_module_contract(
+    module: str, declaration: Mapping[str, Any], root: Mapping[str, Any]
+) -> None:
+    """Validate an optional public module's contract against the root contract."""
+    require(set(declaration) <= MODULE_CONTRACT_FIELDS, f"{module}: unknown field")
+    require(declaration.get("schema_version") == "1.0", f"{module}: unsupported schema")
+    require(declaration.get("package") == "crc-sdk", f"{module}: wrong package owner")
+    require(declaration.get("module") == module, f"{module}: contract names {module!r}")
+    require(
+        isinstance(declaration.get("extra"), str) and bool(declaration["extra"]),
+        f"{module}: the installation extra must be declared",
+    )
+    exports = declaration.get("exports")
+    require(isinstance(exports, dict) and bool(exports), f"{module}: empty allowlist")
+    assert isinstance(exports, dict)
+    require(list(exports) == sorted(exports), f"{module}: allowlist must be sorted")
+    require(
+        all(name.isidentifier() and not name.startswith("_") for name in exports),
+        f"{module}: invalid public name",
+    )
+    shared = set(exports) & set(root["exports"])
+    require(not shared, f"{module}: names also exported by crc_sdk {sorted(shared)}")
+    require(
+        declaration.get("naming", {}).get("one_name_per_concept") is True
+        and declaration["naming"].get("closed_choices_require_enums") is True,
+        f"{module}: canonical naming rules are required",
+    )
+    aliases = declaration.get("type_aliases", {})
+    external_types = set(declaration.get("external_types", []))
+    known = (
+        BUILTINS
+        | set(exports)
+        | set(aliases)
+        | set(declaration.get("external_modules", []))
+        | external_types
+    )
+    for name, value in exports.items():
+        known.update(f"{name}.{member}" for member in value.get("members", {}))
+    for name, expression in aliases.items():
+        require(
+            name.isidentifier() and name not in exports,
+            f"{module}.{name}: internal alias must not create another public export",
+        )
+        _annotation(expression, known, f"{module}.type_aliases.{name}")
+    _validate_exports(exports, known, external_types)
+    for name in exports:
+        expanded_members(exports, name)
+
+
+def check_extras(modules: Mapping[str, Mapping[str, Any]], root: Path = ROOT) -> None:
+    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+    extras = project.get("optional-dependencies", {})
+    for module, declaration in modules.items():
+        require(
+            declaration["extra"] in extras,
+            f"{module}: extra {declaration['extra']!r} is not in pyproject.toml",
+        )
+
+
 def removed_methods(contract: Mapping[str, Any], name: str) -> set[str]:
+    if "removals" not in contract:  # a new optional module has nothing removed yet
+        return set()
     removals = contract["removals"]["methods"]
     require(isinstance(removals, dict), "removed methods must be scoped by owner")
     result = set(removals.get("*", ()))
@@ -501,7 +670,7 @@ def _normalized_annotation(value: Any) -> str:
     if isinstance(value, ForwardRef):
         value = value.__forward_arg__
     if isinstance(value, str):
-        return (
+        text = (
             re.sub(r"\s+", "", value)
             .replace("typing.", "")
             .replace("typing_extensions.", "")
@@ -510,6 +679,11 @@ def _normalized_annotation(value: Any) -> str:
             .replace("crc_sdk.", "")
             .replace("pa.", "pyarrow.")
             .replace("datetime.datetime", "datetime")
+        )
+        return re.sub(
+            r"\bnp\.",
+            "numpy.",
+            re.sub(r"\bnpt\.", "numpy.typing.", re.sub(r"\bpd\.", "pandas.", text)),
         )
     if value is None or value is type(None):
         return "None"
@@ -521,6 +695,9 @@ def _normalized_annotation(value: Any) -> str:
         return f"{type(value).__qualname__}.{value.name}"
     origin = get_origin(value)
     arguments = get_args(value)
+    if origin is Annotated:
+        # Validation metadata (e.g. pydantic bounds) does not change the type.
+        return _normalized_annotation(arguments[0])
     if origin is Literal:
         return "Literal[" + ",".join(_normalized_annotation(v) for v in arguments) + "]"
     if origin in (Union, types.UnionType):
@@ -551,6 +728,10 @@ def _default_matches(actual: Any, expected: Any) -> bool:
             )
         if "tuple" in expected:
             return isinstance(actual, tuple) and list(actual) == expected["tuple"]
+        if "instance" in expected:
+            return bool(type(actual).__qualname__ == expected["instance"])
+        if "mapping" in expected:
+            return isinstance(actual, dict) and bool(actual == expected["mapping"])
         return actual is Ellipsis
     return bool(type(actual) is type(expected) and actual == expected)
 
@@ -585,6 +766,18 @@ def _generic_bindings(owner: type) -> dict[str, str]:
     return bindings
 
 
+def _field_factory(owner: Any, name: str) -> Any:
+    """The default factory of a dataclass or pydantic field, if it has one."""
+    if inspect.isclass(owner):
+        for field in getattr(owner, "__dataclass_fields__", {}).values():
+            if field.name == name and callable(field.default_factory):
+                return field.default_factory
+        model_field = getattr(owner, "model_fields", {}).get(name)
+        if model_field is not None and model_field.default_factory is not None:
+            return model_field.default_factory
+    return None
+
+
 def _check_runtime_signature(
     value: Any,
     expected: Mapping[str, Any],
@@ -613,7 +806,12 @@ def _check_runtime_signature(
             parameter.annotation, bindings or {}
         ) != _normalized_annotation(declaration["annotation"]):
             errors.append(f"{where}.{parameter.name}: annotation differs")
-        if "default" in declaration:
+        expected_default = declaration.get("default")
+        if isinstance(expected_default, dict) and "factory" in expected_default:
+            factory = _field_factory(value, parameter.name)
+            if getattr(factory, "__qualname__", None) != expected_default["factory"]:
+                errors.append(f"{where}.{parameter.name}: default factory differs")
+        elif "default" in declaration:
             if not _default_matches(parameter.default, declaration["default"]):
                 errors.append(f"{where}.{parameter.name}: default differs")
         elif parameter.default is not inspect.Parameter.empty:
@@ -702,73 +900,12 @@ def packaged_errors(installed: Path, declared: Path = PACKAGE) -> list[str]:
     return errors
 
 
-def check_runtime(
-    contract: Mapping[str, Any],
-    release: Mapping[str, Any],
-    package_root: Path | None = None,
-) -> None:
-    if package_root is not None:
-        package_root = package_root.resolve()
-    package = import_runtime(package_root)
-    installed_contract, installed_release = load_contracts(
-        files(package).joinpath("contracts", "api")
-    )
-    validate_contract(installed_contract, installed_release)
-    require(
-        installed_contract == contract and installed_release == release,
-        "installed contract files differ from the source release declarations",
-    )
-    errors = _packaged_removal_errors(files(package), contract, release)
-    require(package.__file__ is not None, "installed crc_sdk has no package location")
-    errors.extend(packaged_errors(Path(package.__file__).resolve().parent))
-    if package_root is not None and not Path(
-        package.__file__ or ""
-    ).resolve().is_relative_to(package_root):
-        errors.append("crc_sdk: import did not come from --package-root")
-    if importlib.metadata.version("crc-sdk") != release["packages"]["sdk"]:
-        errors.append("crc-sdk: installed package version differs")
-    from crc_framework._version import python_version
-
-    framework_version = importlib.metadata.version("crc-framework")
-    if framework_version != python_version(release["packages"]["framework"]):
-        errors.append(
-            "crc-framework: installed package version differs from paired release"
-        )
-    expected_exports = set(contract["exports"])
-    actual_exports = getattr(package, "__all__", ())
-    if len(actual_exports) != len(set(actual_exports)):
-        errors.append("crc_sdk: duplicate exports")
-    if set(actual_exports) != expected_exports:
-        missing = sorted(expected_exports - set(actual_exports))
-        unexpected = sorted(set(actual_exports) - expected_exports)
-        errors.append(
-            f"crc_sdk: exports differ (missing={missing}, unexpected={unexpected})"
-        )
-    undeclared_attributes = {
-        name
-        for name in vars(package)
-        if not name.startswith("_") and name not in expected_exports
-    }
-    if undeclared_attributes:
-        errors.append(
-            f"crc_sdk: undeclared public attributes {sorted(undeclared_attributes)}"
-        )
-    for qualified in contract["removals"]["symbols"]:
-        module_name, _, name = qualified.rpartition(".")
-        try:
-            module = importlib.import_module(module_name)
-        except ModuleNotFoundError:
-            continue
-        if hasattr(module, name):
-            errors.append(f"{qualified}: removed symbol remains accessible")
-    for module_name in contract["removals"]["modules"]:
-        try:
-            importlib.import_module(module_name)
-        except ModuleNotFoundError:
-            continue
-        errors.append(f"{module_name}: removed public module remains importable")
+def _runtime_export_errors(
+    package: Any, contract: Mapping[str, Any], module_name: str
+) -> list[str]:
+    errors: list[str] = []
     for name, declaration in contract["exports"].items():
-        where = f"crc_sdk.{name}"
+        where = f"{module_name}.{name}"
         value = getattr(package, name, None)
         if value is None:
             errors.append(f"{where}: declared export is missing")
@@ -837,6 +974,15 @@ def check_runtime(
         allowed_members = (
             set(methods) | set(properties) | set(declaration.get("nested_enums", {}))
         )
+        for external_base in declaration.get("external_bases", []):
+            base_module, _, base_name = external_base.rpartition(".")
+            base_type = getattr(importlib.import_module(base_module), base_name)
+            if not issubclass(value, base_type):
+                errors.append(f"{where}: does not derive from {external_base}")
+            # Members a declared third-party base provides are its interface.
+            allowed_members |= {
+                member for member in dir(base_type) if not member.startswith("_")
+            }
         for base in value.__mro__:
             if not base.__module__.startswith("crc_sdk"):
                 continue
@@ -861,6 +1007,121 @@ def check_runtime(
                 key: item.value for key, item in enum_value.__members__.items()
             } != enum_spec["members"]:
                 errors.append(f"{where}.{enum_name}: nested enum members differ")
+    return errors
+
+
+SKIPPED_MODULES: list[str] = []
+
+
+def _runtime_module_errors(module_name: str, contract: Mapping[str, Any]) -> list[str]:
+    """Check an optional public module the way the root package is checked."""
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as error:
+        if error.name is not None and not error.name.startswith("crc_sdk"):
+            # The optional extra is not installed: a base installation is
+            # valid without it. Installations with the extra are checked.
+            SKIPPED_MODULES.append(
+                f"{module_name} (needs the {contract['extra']!r} extra)"
+            )
+            return []
+        return [f"{module_name}: not importable ({error})"]
+    errors = []
+    expected = set(contract["exports"])
+    actual = getattr(module, "__all__", ())
+    if len(actual) != len(set(actual)) or set(actual) != expected:
+        errors.append(
+            f"{module_name}: exports differ (missing={sorted(expected - set(actual))}, "
+            f"unexpected={sorted(set(actual) - expected)})"
+        )
+    undeclared = {
+        name
+        for name, value in vars(module).items()
+        if not name.startswith("_")
+        and name not in expected
+        and not (
+            isinstance(value, types.ModuleType)
+            and value.__name__.startswith(module_name + "._")
+        )
+    }
+    if undeclared:
+        errors.append(
+            f"{module_name}: undeclared public attributes {sorted(undeclared)}"
+        )
+    errors.extend(_runtime_export_errors(module, contract, module_name))
+    return errors
+
+
+def check_runtime(
+    contract: Mapping[str, Any],
+    release: Mapping[str, Any],
+    package_root: Path | None = None,
+) -> None:
+    if package_root is not None:
+        package_root = package_root.resolve()
+    package = import_runtime(package_root)
+    installed_contract, installed_release = load_contracts(
+        files(package).joinpath("contracts", "api")
+    )
+    validate_contract(installed_contract, installed_release)
+    require(
+        installed_contract == contract and installed_release == release,
+        "installed contract files differ from the source release declarations",
+    )
+    errors = _packaged_removal_errors(files(package), contract, release)
+    require(package.__file__ is not None, "installed crc_sdk has no package location")
+    errors.extend(packaged_errors(Path(package.__file__).resolve().parent))
+    if package_root is not None and not Path(
+        package.__file__ or ""
+    ).resolve().is_relative_to(package_root):
+        errors.append("crc_sdk: import did not come from --package-root")
+    if importlib.metadata.version("crc-sdk") != release["packages"]["sdk"]:
+        errors.append("crc-sdk: installed package version differs")
+    from crc_framework._version import python_version
+
+    framework_version = importlib.metadata.version("crc-framework")
+    if framework_version != python_version(release["packages"]["framework"]):
+        errors.append(
+            "crc-framework: installed package version differs from paired release"
+        )
+    expected_exports = set(contract["exports"])
+    actual_exports = getattr(package, "__all__", ())
+    if len(actual_exports) != len(set(actual_exports)):
+        errors.append("crc_sdk: duplicate exports")
+    if set(actual_exports) != expected_exports:
+        missing = sorted(expected_exports - set(actual_exports))
+        unexpected = sorted(set(actual_exports) - expected_exports)
+        errors.append(
+            f"crc_sdk: exports differ (missing={missing}, unexpected={unexpected})"
+        )
+    undeclared_attributes = {
+        name
+        for name in vars(package)
+        if not name.startswith("_") and name not in expected_exports
+    }
+    if undeclared_attributes:
+        errors.append(
+            f"crc_sdk: undeclared public attributes {sorted(undeclared_attributes)}"
+        )
+    for qualified in contract["removals"]["symbols"]:
+        module_name, _, name = qualified.rpartition(".")
+        try:
+            module = importlib.import_module(module_name)
+        except ModuleNotFoundError:
+            continue
+        if hasattr(module, name):
+            errors.append(f"{qualified}: removed symbol remains accessible")
+    for module_name in contract["removals"]["modules"]:
+        try:
+            importlib.import_module(module_name)
+        except ModuleNotFoundError:
+            continue
+        errors.append(f"{module_name}: removed public module remains importable")
+    errors.extend(_runtime_export_errors(package, contract, "crc_sdk"))
+    for module_name, declaration in load_module_contracts(
+        installed_contract, files(package).joinpath("contracts", "api")
+    ).items():
+        errors.extend(_runtime_module_errors(module_name, declaration))
     require(
         not errors,
         "runtime interface is not release-ready:\n"
@@ -884,6 +1145,10 @@ def main() -> int:
     try:
         contract, release = load_contracts()
         validate_contract(contract, release)
+        modules = load_module_contracts(contract)
+        for module_name, declaration in modules.items():
+            validate_module_contract(module_name, declaration, contract)
+        check_extras(modules)
         check_versions(release)
         check_schema_versions(release)
         if arguments.package_root is not None and not arguments.runtime:
@@ -902,6 +1167,8 @@ def main() -> int:
         "Python interface and release contract verified"
         + (" against runtime" if arguments.runtime else " (declarations only)")
     )
+    if SKIPPED_MODULES:
+        print("Optional modules not installed: " + ", ".join(SKIPPED_MODULES))
     return 0
 
 

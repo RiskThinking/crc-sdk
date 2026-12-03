@@ -1,0 +1,70 @@
+# Step 2b hazard indicators. variable = CRC Open variable id; units are canonical units
+# after conversion (temperatures in degC; CRC Open serves Kelvin and is converted).
+# operator > / >= -> annual probability of exceeding; < / <= -> of falling below.
+indicators:
+  - indicator_id: rx1day_100
+    name: 24-hour rainfall > 100 mm
+    parameter: precipitation
+    hazard: extreme_rainfall
+    variable: rx1day
+    operator: ">"
+    threshold: 100
+    units: mm
+  - indicator_id: rx5day_200
+    name: 5-day rainfall > 200 mm
+    parameter: precipitation
+    hazard: multi_day_rainfall
+    variable: rx5day
+    operator: ">"
+    threshold: 200
+    units: mm
+  - indicator_id: txmax_35
+    name: Maximum temperature > 35 degC
+    parameter: temperature
+    hazard: extreme_heat
+    variable: tx_max
+    operator: ">"
+    threshold: 35
+    units: degC
+  - indicator_id: tnmin_m25
+    name: Minimum temperature < -25 degC
+    parameter: temperature
+    hazard: extreme_cold
+    variable: tn_min
+    operator: "<"
+    threshold: -25
+    units: degC
+  - indicator_id: wind_20
+    name: Annual-max daily wind > 20 m/s
+    parameter: wind
+    hazard: high_wind
+    variable: wind_max_daily_max
+    operator: ">"
+    threshold: 20
+    units: m/s
+    description: Daily wind statistic, not gust; confirm against design wind pressure.
+  - indicator_id: fwi_30
+    name: Fire Weather Index > 30
+    parameter: fire weather
+    hazard: wildfire
+    variable: fwi
+    operator: ">"
+    threshold: 30
+    units: index
+  - indicator_id: hotdays_20
+    name: More than 20 hot days per year
+    parameter: temperature
+    hazard: heat_days
+    variable: hot_days
+    operator: ">"
+    threshold: 20
+    units: days
+    description: Hot-day definition per CRC Open hot_days index.
+  - indicator_id: freezethaw_40
+    name: More than 40 freeze-thaw cycles per year
+    parameter: temperature
+    hazard: freeze_thaw
+    variable: daily_freezethaw_cycles
+    operator: ">"
+    threshold: 40
+    units: days

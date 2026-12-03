@@ -481,6 +481,8 @@ def test_sequence_defaults_are_immutable_exact_tuples(checker: ModuleType) -> No
     assert checker._default_matches((), {"tuple": []})
     assert not checker._default_matches([], {"tuple": []})
     assert not checker._default_matches(None, {"tuple": []})
+    assert checker._default_matches((1981, 2010), {"tuple": [1981, 2010]})
+    assert not checker._default_matches([1981, 2010], {"tuple": [1981, 2010]})
 
 
 def test_nested_literal_generic_parameters_keep_the_evidence_kind(
@@ -601,3 +603,108 @@ def test_literal_annotations_reference_typed_enum_choices(checker: ModuleType) -
     )
     with pytest.raises(checker.ContractError, match="typed choices"):
         checker._annotation("Literal['samples']", {"Literal"}, "evidence")
+
+
+@pytest.fixture
+def module_declarations(
+    checker: ModuleType, declarations: tuple[dict[str, Any], dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    return copy.deepcopy(checker.load_module_contracts(declarations[0]))
+
+
+def test_optional_modules_have_valid_contracts(
+    checker: ModuleType,
+    declarations: tuple[dict[str, Any], dict[str, Any]],
+    module_declarations: dict[str, dict[str, Any]],
+) -> None:
+    contract, _ = declarations
+    assert set(module_declarations) == {"crc_sdk.pievc"}
+    for name, declaration in module_declarations.items():
+        checker.validate_module_contract(name, declaration, contract)
+    checker.check_extras(module_declarations)
+
+
+def test_module_exports_cannot_shadow_root_exports(
+    checker: ModuleType,
+    declarations: tuple[dict[str, Any], dict[str, Any]],
+    module_declarations: dict[str, dict[str, Any]],
+) -> None:
+    contract, _ = declarations
+    declaration = module_declarations["crc_sdk.pievc"]
+    declaration["exports"]["Dataset"] = {
+        "kind": "function",
+        "parameters": [],
+        "returns": "None",
+    }
+    declaration["exports"] = dict(sorted(declaration["exports"].items()))
+    with pytest.raises(checker.ContractError, match="also exported by crc_sdk"):
+        checker.validate_module_contract("crc_sdk.pievc", declaration, contract)
+
+
+def test_module_contract_requires_a_known_extra(
+    checker: ModuleType, module_declarations: dict[str, dict[str, Any]]
+) -> None:
+    module_declarations["crc_sdk.pievc"]["extra"] = "not-an-extra"
+    with pytest.raises(checker.ContractError, match="not in pyproject.toml"):
+        checker.check_extras(module_declarations)
+
+
+def test_external_bases_must_be_declared_external_types(
+    checker: ModuleType,
+    declarations: tuple[dict[str, Any], dict[str, Any]],
+    module_declarations: dict[str, dict[str, Any]],
+) -> None:
+    contract, _ = declarations
+    declaration = module_declarations["crc_sdk.pievc"]
+    with_base = next(
+        value
+        for value in declaration["exports"].values()
+        if value.get("external_bases")
+    )
+    with_base["external_bases"] = ["undeclared.Base"]
+    with pytest.raises(checker.ContractError, match="not a declared external type"):
+        checker.validate_module_contract("crc_sdk.pievc", declaration, contract)
+
+
+class _Settings:
+    pass
+
+
+def test_instance_and_mapping_defaults(checker: ModuleType) -> None:
+    assert checker._default_matches(_Settings(), {"instance": "_Settings"})
+    assert not checker._default_matches(object(), {"instance": "_Settings"})
+    assert checker._default_matches({"low": 1.0}, {"mapping": {"low": 1.0}})
+    assert not checker._default_matches({"low": 2.0}, {"mapping": {"low": 1.0}})
+    known = {"str", "_Settings"}
+    for default in ({"instance": "_Settings"}, {"mapping": {"low": 1.0}}):
+        checker._signature(
+            {
+                "parameters": [
+                    {
+                        "name": "value",
+                        "kind": "keyword_only",
+                        "annotation": "str",
+                        "default": default,
+                    }
+                ],
+                "returns": "None",
+            },
+            known,
+            "f",
+        )
+    with pytest.raises(checker.ContractError, match="scalar values"):
+        checker._signature(
+            {
+                "parameters": [
+                    {
+                        "name": "value",
+                        "kind": "keyword_only",
+                        "annotation": "str",
+                        "default": {"mapping": {"low": [1]}},
+                    }
+                ],
+                "returns": "None",
+            },
+            known,
+            "f",
+        )

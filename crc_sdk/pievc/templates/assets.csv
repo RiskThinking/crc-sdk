@@ -1,0 +1,2 @@
+asset_id,name,lat,lon,asset_type,lifecycle_phase,year_built,design_code,service_life_end,notes
+WWTP01,Example wastewater treatment plant,49.20,-123.10,wastewater_treatment,operations,1998,NBC 1995,2075,

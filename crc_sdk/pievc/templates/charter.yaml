@@ -1,0 +1,45 @@
+# PIEVC Assessment Charter (Phase 0 / Step 1). Validated by crc_pievc.models.Charter.
+name: Example HLSG screening
+owner: Asset owner organisation
+description: High Level Screening of a single facility.
+tier: hlsg                    # hlsg | full | portfolio
+tier_rationale: ""            # why this tier (decision stakes, complexity, asset count)
+mandate: ""                   # funding / regulatory driver, e.g. Infrastructure Canada Climate Lens
+scenario: ssp585              # CRC Open currently serves ssp585 only
+baseline:
+  label: baseline
+  period: [1981, 2010]        # intended PIEVC baseline
+  source_period: earliest     # earliest = use the source's earliest window as proxy (logged)
+horizons: [2050, 2080]        # align with remaining service life
+decision_horizon: 2050
+scoring:
+  family: pievc_0_7           # pievc_0_7 (P x S, 0-49) | iso_1_5 (L x C, 1-25)
+  consequence_dimensions: [safety, service, financial, environment]
+  composite: max              # max | weighted (then give weights per dimension)
+  # consequence_criteria:     # optional per-dimension descriptors, e.g.
+  #   financial: {3: "1-5% of replacement value"}
+  # risk_bands:               # optional: override the family's default tolerance bands
+  #   - {label: Low, min: 0, max: 11, action: Monitor}
+hazard:
+  source: crc_open            # crc_open | table (then set table_path)
+sufficiency:
+  temporal_neighbours: null   # re-score with adjacent windows; null = on unless tier hlsg
+  spatial_ring: false         # re-score at the 6 neighbouring H3 cells (slower)
+  band_margin: 0.25           # flag scores whose band changes under P x (1 +/- margin)
+engineering:                  # Step 4 (tiers full / portfolio)
+  bands: null                 # triage bands sent to Step 4; null = middle bands (Medium)
+  include_uncertain: true     # also rows whose band rises within the L sensitivity range
+  marginal_vr: 0.9            # VR in [0.9, 1] = marginal
+  marginal_delta: 1.0         # temperatures: margin within 1 degC of capacity = marginal
+actions:                      # Step 5
+  cover_bands: null           # bands needing an action; null = every band above the lowest
+  cost_weights: {low: 1, medium: 2, high: 3}   # priority = reduction x urgency / weight
+# schedule_weeks:             # optional planned weeks per phase for the work plan
+#   "0 Mobilization": 1
+team:
+  - {role: PIEVC Lead / Facilitator, name: ""}
+  - {role: Climate Scientist / Data Analyst, name: ""}
+  - {role: Discipline Engineer, name: ""}
+  - {role: Operations & Maintenance, name: ""}
+exclusions:
+  - Upstream power supply (utility grid) beyond the facility fence

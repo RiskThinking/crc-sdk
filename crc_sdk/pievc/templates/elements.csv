@@ -1,0 +1,11 @@
+asset_id,element_id,name,category,element_type,design_threshold,failure_modes
+WWTP01,E01,Structural foundations,physical,foundation,,Settlement; frost heave
+WWTP01,E02,Building envelope and roof,physical,building_envelope,,Water ingress; wind damage
+WWTP01,E03,Electrical switchgear and MCCs,physical,electrical_equipment,,Flooding; overheating
+WWTP01,E04,Backup generators and fuel,physical,backup_power,,Fail to start; fuel supply interruption
+WWTP01,E05,HVAC,physical,hvac,,Capacity exceedance
+WWTP01,E06,Process tanks and mechanical,physical,process_mechanical,,Hydraulic overload; freezing
+WWTP01,E07,Site stormwater drainage,physical,site_drainage,,Surcharge; ponding
+WWTP01,E08,Access road,physical,access_road,,Washout; loss of access
+WWTP01,E09,Operations staffing,operational,staff_operations,,Staff unable to reach site; heat stress
+WWTP01,E10,Maintenance and emergency procedures,management,emergency_response,,Plans do not address event
