@@ -797,7 +797,7 @@ def write_report(
     d = project.out / "reports"
     d.mkdir(exist_ok=True)
     md = d / f"{FILES[gate]}.md"
-    md.write_text(text)
+    md.write_text(text, encoding="utf-8")
     out = [md]
     if docx:
         x = to_docx(md)

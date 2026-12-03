@@ -334,5 +334,5 @@ def write(project: Project, ws: pd.DataFrame, reg: pd.DataFrame | None = None):
     d = project.out / "reports"
     d.mkdir(parents=True, exist_ok=True)
     f = d / "portfolio_dashboard.html"
-    f.write_text(render(project, ws, reg))
+    f.write_text(render(project, ws, reg), encoding="utf-8")
     return f

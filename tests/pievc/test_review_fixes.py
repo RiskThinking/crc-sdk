@@ -146,7 +146,8 @@ def test_portfolio_dedupe_reads_asset_keyed_tables(tmp_path: Path) -> None:
     ).to_csv(root / "assets.csv", index=False)
     (root / "elements.csv").write_text(
         "asset_id,element_id,name,category,element_type\n"
-        "WWTP01,E07,Drainage,physical,site_drainage\n"
+        "WWTP01,E07,Drainage,physical,site_drainage\n",
+        encoding="utf-8",
     )
     _set(
         root,

@@ -100,7 +100,9 @@ class Project:
             raise ProjectError(f"{root}: missing {missing} (run `pievc init`)")
         errors: list[str] = []
 
-        charter = Charter(**yaml.safe_load((root / "charter.yaml").read_text()))
+        charter = Charter(
+            **yaml.safe_load((root / "charter.yaml").read_text(encoding="utf-8"))
+        )
 
         adf = pd.read_csv(root / "assets.csv", dtype={"asset_id": str})
         assets: list[Asset] = []
@@ -145,7 +147,9 @@ class Project:
                     f"unknown asset {e.asset_id}"
                 )
 
-        raw = yaml.safe_load((root / "indicators.yaml").read_text()) or {}
+        raw = (
+            yaml.safe_load((root / "indicators.yaml").read_text(encoding="utf-8")) or {}
+        )
         indicators: list[Indicator] = []
         for i, r in enumerate(raw.get("indicators", [])):
             try:
@@ -225,7 +229,7 @@ class Project:
             "inputs_hash": self.inputs_hash(),
             **(details or {}),
         }
-        with (self.root / "manifest.jsonl").open("a") as fh:
+        with (self.root / "manifest.jsonl").open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, default=str) + "\n")
         return entry
 
@@ -252,8 +256,10 @@ def init_project(
     for f in INPUT_FILES:
         with resources.as_file(tpl / f) as src:
             shutil.copy(src, root / f)
-    ch = yaml.safe_load((root / "charter.yaml").read_text())
+    ch = yaml.safe_load((root / "charter.yaml").read_text(encoding="utf-8"))
     ch["name"], ch["tier"] = name, Tier(tier).value
-    (root / "charter.yaml").write_text(yaml.safe_dump(ch, sort_keys=False))
-    (root / ".gitignore").write_text("cache/\n")
+    (root / "charter.yaml").write_text(
+        yaml.safe_dump(ch, sort_keys=False), encoding="utf-8"
+    )
+    (root / ".gitignore").write_text("cache/\n", encoding="utf-8")
     return root

@@ -387,7 +387,8 @@ def write_profile(
                 "data_version": data_version,
             },
             indent=1,
-        )
+        ),
+        encoding="utf-8",
     )
 
 
@@ -395,7 +396,7 @@ def profile_meta(project: Project) -> dict[str, str]:
     f = project.out / "climate_profile.meta.json"
     if not f.exists():
         return {}
-    meta: dict[str, str] = json.loads(f.read_text())
+    meta: dict[str, str] = json.loads(f.read_text(encoding="utf-8"))
     return meta
 
 

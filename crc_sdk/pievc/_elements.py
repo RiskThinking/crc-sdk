@@ -49,12 +49,14 @@ def load_library(
 ) -> dict[str, list[ElementTemplate]]:
     local = Path(project_root) / "element_library.yaml" if project_root else None
     if local is not None and local.exists():
-        raw: dict[str, list[ElementTemplate]] = yaml.safe_load(local.read_text())
+        raw: dict[str, list[ElementTemplate]] = yaml.safe_load(
+            local.read_text(encoding="utf-8")
+        )
     else:
         raw = yaml.safe_load(
             (
                 resources.files("crc_sdk.pievc") / "templates" / "element_library.yaml"
-            ).read_text()
+            ).read_text(encoding="utf-8")
         )
     return {k: _flatten(v) for k, v in raw.items() if not k.startswith("_")}
 

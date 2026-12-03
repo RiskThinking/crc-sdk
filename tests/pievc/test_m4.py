@@ -117,7 +117,8 @@ def root(tmp_path: Path) -> Path:
     ).to_csv(root / "assets.csv", index=False)
     (root / "elements.csv").write_text(
         "asset_id,element_id,name,category,element_type,design_threshold,"
-        "failure_modes\n"
+        "failure_modes\n",
+        encoding="utf-8",
     )
     assert main(["elements", str(root)]) == 0
     _set(
@@ -259,13 +260,13 @@ def test_dashboard_and_portfolio_report(root: Path, tmp_path: Path) -> None:
     )
     assert main(["import", str(root), str(tmp_path / "a.xlsx")]) == 0
     render(root, gate="risk_matrix")  # portfolio tier: dashboard by default
-    h = (p.out / "reports" / "portfolio_dashboard.html").read_text()
+    h = (p.out / "reports" / "portfolio_dashboard.html").read_text(encoding="utf-8")
     assert "<svg" in h and "Worst Risk score by asset and hazard" in h
     assert h.count('data-tip="WWTP0') >= 3 and "prefers-color-scheme:dark" in h
     assert "cdn" not in h.lower()  # self-contained
     assert main(["triage", str(root)]) in (0, 1)
     render(root, gate="risk_matrix")
-    rep = (p.out / "reports" / "03_risk_assessment.md").read_text()
+    rep = (p.out / "reports" / "03_risk_assessment.md").read_text(encoding="utf-8")
     assert "Portfolio view" in rep and "Triage by asset class" in rep
     rank = asset_ranking(p, pd.read_parquet(p.worksheet_path))
     assert rank["asset_id"].iloc[0] == "WWTP03"  # wet cell, highest R
@@ -280,5 +281,5 @@ def test_engine_has_no_presentation_layer() -> None:
     assert all(hasattr(pievc, n) for n in pievc.__all__)
     ex = Path(__file__).resolve().parents[2] / "examples" / "pievc"
     for f in ex.glob("*.py"):
-        source = f.read_text()
+        source = f.read_text(encoding="utf-8")
         assert "crc_sdk.pievc._" not in source, f"{f.name} uses a private module"

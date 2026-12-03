@@ -81,15 +81,15 @@ def _synthetic_table(path: Path, asset_ids: Iterable[str]) -> None:
 @pytest.fixture
 def project(tmp_path: Path) -> Project:
     root = init_project(tmp_path / "proj", "Test HLSG")
-    ind = yaml.safe_load((root / "indicators.yaml").read_text())
+    ind = yaml.safe_load((root / "indicators.yaml").read_text(encoding="utf-8"))
     ind["indicators"] = [
         i for i in ind["indicators"] if i["indicator_id"] in ("rx1day_100", "txmax_35")
     ]
-    (root / "indicators.yaml").write_text(yaml.safe_dump(ind))
+    (root / "indicators.yaml").write_text(yaml.safe_dump(ind), encoding="utf-8")
     _synthetic_table(root / "hazard.parquet", ["WWTP01"])
-    ch = yaml.safe_load((root / "charter.yaml").read_text())
+    ch = yaml.safe_load((root / "charter.yaml").read_text(encoding="utf-8"))
     ch["hazard"] = {"source": "table", "table_path": "hazard.parquet"}
-    (root / "charter.yaml").write_text(yaml.safe_dump(ch))
+    (root / "charter.yaml").write_text(yaml.safe_dump(ch), encoding="utf-8")
     return Project.load(root)
 
 
@@ -107,7 +107,8 @@ def test_init_refuses_overwrite(project: Project) -> None:
 def test_validation_catches_bad_inputs(project: Project) -> None:
     (project.root / "elements.csv").write_text(
         "asset_id,element_id,name,category,element_type\n"
-        "NOPE,E1,x,physical,foundation\nWWTP01,E2,y,physical,unknown_type\n"
+        "NOPE,E1,x,physical,foundation\nWWTP01,E2,y,physical,unknown_type\n",
+        encoding="utf-8",
     )
     with pytest.raises(ProjectError) as e:
         Project.load(project.root)
@@ -232,7 +233,12 @@ def test_cli_end_to_end(project: Project, capsys: pytest.CaptureFixture[str]) ->
     assert main(["worksheet", d]) == 0
     assert (project.root / "outputs" / "worksheet.xlsx").exists()
     assert main(["triage", d]) == 0
-    log = (project.root / "manifest.jsonl").read_text().strip().splitlines()
+    log = (
+        (project.root / "manifest.jsonl")
+        .read_text(encoding="utf-8")
+        .strip()
+        .splitlines()
+    )
     assert len(log) == 3
 
 

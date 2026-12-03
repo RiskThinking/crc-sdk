@@ -342,8 +342,8 @@ def test_cli_m3_end_to_end_and_handover_staleness(
     )
     render(root, gate="engineering")
     render(root, gate="handover")
-    memo = (p.out / "reports" / "04_engineering_memo.md").read_text()
-    final = (p.out / "reports" / "05_final_report.md").read_text()
+    memo = (p.out / "reports" / "04_engineering_memo.md").read_text(encoding="utf-8")
+    final = (p.out / "reports" / "05_final_report.md").read_text(encoding="utf-8")
     assert "Load vs capacity" in memo and "VR not applicable" in memo
     assert "Action plan (ranked)" in final and "Limitations register" in final
     # sign the chain with overrides, then change actions.csv -> handover goes stale

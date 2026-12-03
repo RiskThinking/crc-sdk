@@ -89,7 +89,7 @@ def signoffs(project: Project) -> list[dict[str, str | list[str]]]:
     f = project.root / GATES_FILE
     if not f.exists():
         return []
-    data = yaml.safe_load(f.read_text()) or {}
+    data = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
     return cast(list[_SignOff], data.get("signoffs", []))
 
 
@@ -312,9 +312,11 @@ def sign(
         entry["override"] = override
         entry["open_errors"] = r.errors
     f = project.root / GATES_FILE
-    data = (yaml.safe_load(f.read_text()) or {}) if f.exists() else {}
+    data = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.exists() else {}
     data.setdefault("signoffs", []).append(entry)
-    f.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+    f.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
     project.record(
         "gate_sign",
         {"gate": gate, "signed_by": by, "override": bool(entry.get("override"))},
@@ -330,7 +332,7 @@ def workshops(project: Project) -> list[dict[str, str | int | list[str]]]:
     f = project.root / WORKSHOPS_FILE
     if not f.exists():
         return []
-    return cast(list[_Workshop], yaml.safe_load(f.read_text()) or [])
+    return cast(list[_Workshop], yaml.safe_load(f.read_text(encoding="utf-8")) or [])
 
 
 def log_workshop(
@@ -348,4 +350,6 @@ def log_workshop(
             "workbook_sha": hashlib.sha1(open(file, "rb").read()).hexdigest()[:12],
         }
     )
-    f.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+    f.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )

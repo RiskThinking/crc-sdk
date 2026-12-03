@@ -46,9 +46,9 @@ YamlDoc = dict[str, Any]
 
 
 def _set(root: Path, fname: str, fn: Callable[[YamlDoc], object]) -> None:
-    d = yaml.safe_load((root / fname).read_text())
+    d = yaml.safe_load((root / fname).read_text(encoding="utf-8"))
     fn(d)
-    (root / fname).write_text(yaml.safe_dump(d, sort_keys=False))
+    (root / fname).write_text(yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
 
 
 def _make(tmp_path: Path, tier: str = "hlsg", ring_values: float | None = None) -> Path:
@@ -99,7 +99,9 @@ def _ready_charter(root: Path) -> None:
 def test_library_types_all_in_template_matrix() -> None:
     lib = load_library()
     tpl = resources.files("crc_sdk.pievc") / "templates" / "exposure_matrix.csv"
-    mx = pd.read_csv(io.StringIO(tpl.read_text())).set_index("element_type")
+    mx = pd.read_csv(io.StringIO(tpl.read_text(encoding="utf-8"))).set_index(
+        "element_type"
+    )
     used = {e["element_type"] for els in lib.values() for e in els}
     assert used <= set(mx.index), used - set(mx.index)
     assert all(len({e["element_id"] for e in els}) == len(els) for els in lib.values())
@@ -121,7 +123,7 @@ def test_expand_elements_tiers_and_unknown_type() -> None:
 
 def test_cli_elements_adds_rows_for_new_asset(tmp_path: Path) -> None:
     root = _make(tmp_path, tier="full")
-    with (root / "assets.csv").open("a") as f:
+    with (root / "assets.csv").open("a", encoding="utf-8") as f:
         f.write("BR1,River bridge,49.3,-123.0,bridge,operations,1975,S6,2060,\n")
     assert main(["elements", str(root)]) == 0
     p = Project.load(root)
@@ -362,7 +364,7 @@ def test_reports_render(tmp_path: Path) -> None:
     main(["worksheet", str(root)])
     render(root, docx=True)
     rep = root / "outputs" / "reports"
-    texts = {f.stem: f.read_text() for f in rep.glob("*.md")}
+    texts = {f.stem: f.read_text(encoding="utf-8") for f in rep.glob("*.md")}
     # hlsg: no engineering memo (Step 4 n/a); the final report renders
     assert set(texts) == {
         "00_charter",
