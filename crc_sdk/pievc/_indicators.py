@@ -84,23 +84,34 @@ def cdf(
         raise ValueError("need at least two finite quantile samples")
     order = np.argsort(q)
     q, v = q[order], np.maximum.accumulate(v[order])  # enforce monotone quantile fn
-    uv, uq = _dedupe(q, v, right)
+    # At a tied value (an atom, e.g. years with zero hot days) F jumps from the
+    # lowest to the highest probability level reaching it. Only an evaluation
+    # exactly at the atom differs between P(X <= x) and P(X < x); everywhere
+    # else F runs from the top of one atom to the bottom of the next.
+    uv, hi = _dedupe(q, v, right=True)
+    _, lo = _dedupe(q, v, right=False)
     flags: list[str] = []
+    exact = np.flatnonzero(uv == x)
+    if exact.size:
+        F = float(hi[exact[0]] if right else lo[exact[0]])
+        return float(np.clip(F, P_FLOOR, 1 - P_FLOOR)), (
+            ["degenerate"] if uv.size == 1 else []
+        )
     if uv.size == 1:  # degenerate (all samples equal): step function
-        F = uq[0] if x >= uv[0] else 0.0
-        if x == uv[0] and not right:
-            F = q.min()
+        F = float(hi[0]) if x > uv[0] else 0.0
         return float(np.clip(F, P_FLOOR, 1 - P_FLOOR)), ["degenerate"]
-    z = _z(uq)
     if x > uv[-1] or x < uv[0]:
         k = min(3, uv.size)
-        sl = slice(-k, None) if x > uv[-1] else slice(0, k)
-        a, b = _tail_fit(uv[sl], z[sl])
+        upper = x > uv[-1]
+        sl = slice(-k, None) if upper else slice(0, k)
+        a, b = _tail_fit(uv[sl], _z(hi if upper else lo)[sl])
         b = max(b, 1e-9)  # CDF must increase with x
         F = _zinv(a + b * x)
         flags.append("extrapolated")
     else:
-        F = _zinv(float(np.interp(x, uv, z)))
+        i = int(np.searchsorted(uv, x)) - 1  # uv[i] < x < uv[i + 1]
+        z0, z1 = float(_z(hi[i])), float(_z(lo[i + 1]))
+        F = _zinv(z0 + (z1 - z0) * (x - uv[i]) / (uv[i + 1] - uv[i]))
     return float(np.clip(F, P_FLOOR, 1 - P_FLOOR)), flags
 
 

@@ -1,5 +1,7 @@
 # PIEVC climate risk assessment
 
+<!-- requires: crc_sdk.pievc -->
+
 [Docs index](README.md) · [Evaluation](evaluation.md) · [Python interface](api-reference.md)
 
 `crc_sdk.pievc` runs the deterministic parts of a PIEVC (Protocol v11, High

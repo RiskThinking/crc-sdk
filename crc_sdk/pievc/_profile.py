@@ -87,7 +87,7 @@ class _Puller:
     ) -> dict[str, Curve]:
         """Curves keyed by asset_id. With ``dedupe`` the source is queried once per
         distinct H3 r5 cell (at the cell centre) and every asset in the cell
-        shares it."""
+        shares it; assets the cell query does not cover are queried directly."""
         if not self.dedupe:
             return self._pull(assets, variable, window)
         cells: dict[str, Asset] = {}
@@ -101,11 +101,17 @@ class _Puller:
         got = self._pull(
             sorted(cells.values(), key=lambda x: x.asset_id), variable, window
         )
-        return {
+        out = {
             a.asset_id: got[f"cell:{a.h3_r5}"]
             for a in assets
             if f"cell:{a.h3_r5}" in got
         }
+        # A source keyed by asset (e.g. a table with an asset_id column) cannot
+        # answer for a cell stand-in: pull those assets individually.
+        missing = [a for a in assets if a.asset_id not in out]
+        if missing:
+            out.update(self._pull(missing, variable, window))
+        return out
 
     def _pull(
         self, assets: list[Asset], variable: str, window: Window
@@ -157,6 +163,7 @@ def _neighbours(windows: list[Window], w: Window) -> list[Window]:
 
 
 CURVES_FILE = ProjectFile.HAZARD_CURVES.value
+CURVE_COLUMNS = ["asset_id", "variable", "period", "window", "q", "value"]
 
 
 def _cell(a: Asset) -> str:
@@ -356,12 +363,23 @@ def write_profile(
     data_version: str,
     curves: list[pd.DataFrame] | None = None,
 ) -> None:
-    """Persist the profile plus the inputs it was built from (for gate staleness)."""
+    """Persist the profile plus the inputs it was built from (for gate staleness).
+
+    The hazard curves file always matches this profile: it holds ``curves`` (empty
+    when nothing was pulled), and a profile written without curves removes any
+    file left by an earlier run, so Step 4 never reads curves of another profile.
+    """
     profile.to_parquet(project.profile_path, index=False)
-    if curves:
-        pd.concat(curves, ignore_index=True).to_parquet(
-            project.root / CURVES_FILE, index=False
+    path = project.root / CURVES_FILE
+    if curves is None:
+        path.unlink(missing_ok=True)
+    else:
+        frame = (
+            pd.concat(curves, ignore_index=True)
+            if curves
+            else pd.DataFrame(columns=CURVE_COLUMNS)
         )
+        frame.to_parquet(path, index=False)
     (project.out / "climate_profile.meta.json").write_text(
         json.dumps(
             {

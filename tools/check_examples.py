@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import importlib
 import json
 import re
 from contextlib import chdir
@@ -17,6 +18,9 @@ from crc_sdk._crc_open import release_extent
 
 PYTHON_FENCE = re.compile(r"^```python[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 LIVE_EXAMPLE = "<!-- live-example -->"
+# A guide for an optional module names the module it needs; it runs only where
+# that module's extra is installed.
+REQUIRES = re.compile(r"<!-- requires: ([\w.]+) -->")
 
 
 def _extent(path: Path) -> dict[str, float] | None:
@@ -67,6 +71,15 @@ def main() -> None:
         matches = list(PYTHON_FENCE.finditer(content))
         if not matches:
             continue
+        required = REQUIRES.search(content)
+        if required is not None:
+            try:
+                importlib.import_module(required[1])
+            except ModuleNotFoundError:
+                print(
+                    f"{page.relative_to(root)}: skipped ({required[1]} not installed)"
+                )
+                continue
         with TemporaryDirectory() as directory, chdir(directory):
             if page == root / "docs/sources.md":
                 write_example_release()

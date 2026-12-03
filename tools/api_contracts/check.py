@@ -1010,15 +1010,22 @@ def _runtime_export_errors(
     return errors
 
 
+SKIPPED_MODULES: list[str] = []
+
+
 def _runtime_module_errors(module_name: str, contract: Mapping[str, Any]) -> list[str]:
     """Check an optional public module the way the root package is checked."""
     try:
         module = importlib.import_module(module_name)
-    except ImportError as error:
-        return [
-            f"{module_name}: not importable ({error}); install the "
-            f"{contract['extra']!r} extra"
-        ]
+    except ModuleNotFoundError as error:
+        if error.name is not None and not error.name.startswith("crc_sdk"):
+            # The optional extra is not installed: a base installation is
+            # valid without it. Installations with the extra are checked.
+            SKIPPED_MODULES.append(
+                f"{module_name} (needs the {contract['extra']!r} extra)"
+            )
+            return []
+        return [f"{module_name}: not importable ({error})"]
     errors = []
     expected = set(contract["exports"])
     actual = getattr(module, "__all__", ())
@@ -1160,6 +1167,8 @@ def main() -> int:
         "Python interface and release contract verified"
         + (" against runtime" if arguments.runtime else " (declarations only)")
     )
+    if SKIPPED_MODULES:
+        print("Optional modules not installed: " + ", ".join(SKIPPED_MODULES))
     return 0
 
 

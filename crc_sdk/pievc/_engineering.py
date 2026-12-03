@@ -265,10 +265,14 @@ def analyse(
                 }
             )
         key = (r["asset_id"], r["element_id"], ind.variable)
-        if vi.kind not in MAGNITUDE_KINDS:
+        complete = True  # every period compared: the result may stand unreviewed
+        if vi.kind not in MAGNITUDE_KINDS or vi.units == "index":
+            # Counts (days/yr) and dimensionless indices (FWI) have no physical
+            # load to set against a design capacity.
+            kind = "index" if vi.units == "index" else (vi.kind or "unknown")
             rec["method"], rec["computed"] = "not_applicable", "vr_not_applicable"
             rec["flags"] = (
-                f"{vi.kind or 'unknown'} indicator: no load-capacity analogue; "
+                f"{kind} indicator: no load-capacity analogue; "
                 "needs targeted simulation or engineering judgment"
             )
         elif key not in capk:
@@ -308,12 +312,18 @@ def analyse(
                     worst = st
                 if st == "vulnerable" and not rec["vulnerable_from"]:
                     rec["vulnerable_from"] = p
-            rec["computed"] = worst
+            missing = [p for p in periods if f"no curve for {p}" in flags]
+            complete = not missing
+            # Without a curve for every period the comparison is incomplete, so
+            # the engineer concludes; with none at all there is no result.
+            rec["computed"] = (
+                "no_hazard_data" if len(missing) == len(periods) else worst
+            )
             rec["flags"] = ";".join(sorted(flags))
         rv = review.loc[c["row_id"]] if c["row_id"] in review.index else None
         concl = str(rv["conclusion"]).strip() if rv is not None else ""
         rec["conclusion"] = concl or (
-            rec["computed"] if rec["computed"] in CONCLUSIONS else ""
+            rec["computed"] if complete and rec["computed"] in CONCLUSIONS else ""
         )
         rec["conclusion_source"] = (
             "review" if concl else ("computed" if rec["conclusion"] else "")

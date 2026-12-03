@@ -387,7 +387,10 @@ def init_actions(
     """Draft one action per uncovered risk that needs a response (fields left blank)."""
     f = project.root / ACTIONS_FILE
     cur = load_actions(project)
-    covered = {i for ids in cur.row_ids for i in _split(ids)}
+    # A rejected action no longer covers its risks (the register shows them
+    # OPEN), so they get a fresh draft.
+    live = cur[cur.status.str.strip() != ActionStatus.REJECTED.value]
+    covered = {i for ids in live.row_ids for i in _split(ids)}
     rk = risks(project, ws, eng)
     need = rk[rk.needs_response & ~rk.row_id.isin(covered)].sort_values(
         "worst_R", ascending=False
