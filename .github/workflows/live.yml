@@ -1,0 +1,76 @@
+name: Live sources
+
+# Reads a very small selection from every public source, nightly, with no
+# persistent cache. Publisher outages and format changes are not caused by a
+# pull request, so this runs on a schedule instead of gating merges, and on
+# pull requests only when they change the checks themselves. Run it by hand on
+# any branch with
+#   gh workflow run live.yml --ref <branch>
+
+on:
+  schedule:
+    - cron: "37 5 * * *"
+  pull_request:
+    paths:
+      - .github/workflows/live.yml
+      - tests/test_live_sources.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sources:
+    name: Sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CRC_SDK_LIVE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: '**/uv.lock'
+
+      - name: Install locked packages
+        run: uv sync --locked --all-extras --python 3.12
+
+      # Publishers rate-limit and drop connections: after a pause, check the
+      # failed sources once more before reporting them.
+      - name: Check every source
+        run: |
+          pytest() { .venv/bin/pytest -v tests/test_live_sources.py --durations=0 "$@"; }
+          pytest || { sleep 60; pytest --last-failed; }
+
+  report:
+    name: Report scheduled results
+    needs: sources
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.sources.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Live source checks are failing"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ "$RESULT" = success ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "Scheduled live run passed: $RUN_URL"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue comment "$number" --body "Scheduled live run failed: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "Scheduled live run failed: $RUN_URL"
+          fi

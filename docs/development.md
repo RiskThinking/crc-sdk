@@ -80,6 +80,21 @@ contract tools. To test against unreleased framework code, dispatch the
 workflow with a `framework_ref`; CI then builds that framework revision from
 source and uses it instead of the locked release.
 
+The `Live sources` workflow runs `tests/test_live_sources.py` nightly, and on
+pull requests that change those checks or the workflow. It
+discovers each public source's current publication and reads a very small
+selection with an ephemeral cache. It checks that rows decode, that values are
+present, and that every resource records its licence, attribution, checksum
+and retrieval time. A failed source is checked once more after a pause. A
+failing scheduled run opens or updates the issue "Live source checks are
+failing", and the next passing one closes it. Run the checks locally or on a
+branch:
+
+```sh
+CRC_SDK_LIVE=1 uv run pytest -v tests/test_live_sources.py
+gh workflow run live.yml --ref <branch>
+```
+
 ## Releases
 
 1. Apply the package and schema versions from
