@@ -29,7 +29,7 @@ import pandas as pd
 
 from ._enums import ProjectFile
 from ._project import Project, ProjectError
-from ._worksheet import Validation, _blank, human_columns, score
+from ._worksheet import Validation, _blank, build_worksheet, human_columns, score
 
 ARCHETYPES_PATH = ProjectFile.ARCHETYPES.value
 ARCHETYPES_XLSX = ProjectFile.ARCHETYPES_WORKBOOK.value
@@ -252,3 +252,23 @@ def asset_ranking(project: Project, ws: pd.DataFrame) -> pd.DataFrame:
     t.insert(1, "name", t.asset_id.map(names))
     t.insert(2, "type", t.asset_id.map(types))
     return t
+
+
+# --------------------------------------------------------------------------- assembly
+def assemble(
+    project: Project, profile: pd.DataFrame, previous: pd.DataFrame | None
+) -> tuple[pd.DataFrame, pd.DataFrame | None, Validation, list[str]]:
+    """The worksheet as `pievc worksheet` builds it from the current inputs.
+
+    Returns (worksheet, archetypes or None, validation, notes). Other tiers carry
+    human inputs over from ``previous``; the portfolio tier derives them from the
+    saved archetypes and ``asset_overrides.csv``.
+    """
+    if project.charter.tier != "portfolio":
+        ws, notes = build_worksheet(project, profile, previous)
+        return ws, None, Validation(), notes
+    ws, notes = build_worksheet(project, profile, None)
+    f = project.root / ARCHETYPES_PATH
+    arch = build_archetypes(project, ws, pd.read_parquet(f) if f.exists() else None)
+    ws, v = apply(project, ws, arch)
+    return ws, arch, v, notes

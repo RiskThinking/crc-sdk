@@ -27,6 +27,7 @@ import pandas as pd
 
 from .._assets import Assets, PointColumns
 from .._crc_open import CRCOpen
+from .._dataset_schema import ReleaseReference
 from .._declarations import Period
 from .._evaluation_spatial import SpatialMatch
 from .._inspection import Bounds
@@ -89,17 +90,27 @@ class CrcOpenSource:
     def __init__(self, catalog: str | None = None) -> None:
         self.catalog = catalog
         self._series: list[_Series] | None = None
+        self._release: ReleaseReference | None = None
 
     def _src(self) -> CRCOpen:
-        return CRCOpen(catalog=self.catalog) if self.catalog else CRCOpen()
+        # Once inspected, every read is pinned to that release, so one profile
+        # never mixes two CRC Open releases.
+        return CRCOpen(release=self._release, catalog=self.catalog)
 
     def data_version(self) -> str:
-        return f"crc-open:{self.catalog or 'public'}"
+        """The resolved CRC Open release: id and index checksum."""
+        self._all_series()
+        if self._release is None:
+            return f"crc-open:{self.catalog or 'public'}:unresolved"
+        return f"crc-open:{self._release.id}:{self._release.sha256}"
 
     def _all_series(self) -> list[_Series]:
         if self._series is None:
             out: list[_Series] = []
-            for s in self._src().inspect().series:
+            inspection = self._src().inspect()
+            if inspection.releases:
+                self._release = inspection.releases[0]
+            for s in inspection.series:
                 if (
                     s.variable is None
                     or s.period is None
@@ -206,10 +217,38 @@ class TableSource:
                 "(+ one of asset_id / h3_r5)"
             )
         self.df = df
+        self._slices: dict[
+            tuple[str, str, Window],
+            tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame]],
+        ] = {}
 
     def data_version(self) -> str:
-        h = hashlib.sha1(self.path.read_bytes()).hexdigest()[:12]
-        return f"table:{self.path.name}:{h}"
+        h = hashlib.sha256(self.path.read_bytes()).hexdigest()
+        return f"table:{self.path.name}:sha256:{h}"
+
+    def _index(
+        self, variable: str, scenario: str, window: Window
+    ) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame]]:
+        """Rows of one variable / scenario / window, grouped once by asset id and
+        by H3 cell, so each asset is a dictionary lookup."""
+        key = (variable, scenario, window)
+        if key not in self._slices:
+            d = self.df[
+                (self.df.variable == variable)
+                & (self.df.scenario == scenario)
+                & (self.df.window_start == window.start)
+                & (self.df.window_end == window.end)
+            ]
+            by_asset: dict[str, pd.DataFrame] = {}
+            by_cell: dict[str, pd.DataFrame] = {}
+            if "asset_id" in d.columns:
+                ids = d.asset_id.astype(str)
+                by_asset = {str(k): g for k, g in d[ids.notna()].groupby(ids)}
+            if "h3_r5" in d.columns:
+                cells = d[d.h3_r5.notna()]
+                by_cell = {str(k): g for k, g in cells.groupby(cells.h3_r5.astype(str))}
+            self._slices[key] = (by_asset, by_cell)
+        return self._slices[key]
 
     def windows(self, variable: str, scenario: str) -> list[Window]:
         d = self.df[(self.df.variable == variable) & (self.df.scenario == scenario)]
@@ -226,21 +265,14 @@ class TableSource:
         window: Window,
         qs: Sequence[float],
     ) -> pd.DataFrame:
-        d = self.df[
-            (self.df.variable == variable)
-            & (self.df.scenario == scenario)
-            & (self.df.window_start == window.start)
-            & (self.df.window_end == window.end)
-        ]
+        by_asset, by_cell = self._index(variable, scenario, window)
         rows: list[dict[str, str | float]] = []
         for a in assets:
-            if "asset_id" in d.columns and (d.asset_id.astype(str) == a.asset_id).any():
-                sub, sup = (
-                    d[d.asset_id.astype(str) == a.asset_id],
-                    f"asset:{a.asset_id}",
-                )
-            elif "h3_r5" in d.columns and a.h3_r5 and (d.h3_r5 == a.h3_r5).any():
-                sub, sup = d[d.h3_r5 == a.h3_r5], f"h3:{a.h3_r5}"
+            # The asset's own rows take precedence over its H3 cell's.
+            if a.asset_id in by_asset:
+                sub, sup = by_asset[a.asset_id], f"asset:{a.asset_id}"
+            elif a.h3_r5 and a.h3_r5 in by_cell:
+                sub, sup = by_cell[a.h3_r5], f"h3:{a.h3_r5}"
             else:
                 continue
             for q, v in zip(sub.q, sub.value):

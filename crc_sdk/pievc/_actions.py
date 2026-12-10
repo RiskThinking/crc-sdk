@@ -208,8 +208,11 @@ def evaluate(
             if len(linked) and linked.worst_R.notna().any()
             else None
         )
-        if res_R is None and a["treatment"] in NO_REDUCTION and cur_R is not None:
-            res_R = cur_R  # accept / monitor / study: residual = current by definition
+        # Accept / monitor / study leave each risk where it is. The action
+        # summary shows the worst linked risk; the register keeps each risk's own.
+        assumed = res_R is None and a["treatment"] in NO_REDUCTION and cur_R is not None
+        if assumed:
+            res_R = cur_R
         elif res_R is None and status != "rejected":
             v.warnings.append(f"{aid}: residual_L / residual_C not assessed")
         if res_R is not None and cur_R is not None and res_R > cur_R:
@@ -240,6 +243,7 @@ def evaluate(
                 "current_R": cur_R,
                 "residual_R": res_R,
                 "residual_band": b.label if b else "",
+                "residual_unchanged": assumed,
                 "risk_reduction": red,
                 "urgency": urg,
                 "cost_weight": cw,
@@ -254,6 +258,7 @@ def evaluate(
             "current_R",
             "residual_R",
             "residual_band",
+            "residual_unchanged",
             "risk_reduction",
             "urgency",
             "cost_weight",
@@ -304,7 +309,12 @@ def register(
     out = []
     for r in rk.sort_values("worst_R", ascending=False).to_dict("records"):
         acts = by_row.get(r["row_id"], [])
-        res = [a["residual_R"] for a in acts if not pd.isna(a["residual_R"])]
+        res = [
+            r["worst_R"] if a.get("residual_unchanged") else a["residual_R"]
+            for a in acts
+            if not pd.isna(a["residual_R"])
+        ]
+        res = [x for x in res if not pd.isna(x)]
         res_R = int(min(res)) if res else None
         rb = sc.band(res_R)
         e = els.get((r["asset_id"], r["element_id"]))

@@ -70,14 +70,15 @@ def test_missing_curves_leave_step4_open(tmp_path: Path) -> None:
     _capacity(p)
     curves_path = p.root / ProjectFile.HAZARD_CURVES.value
     curves = pd.read_parquet(curves_path)
-    curves[curves.variable != "rx1day"].to_parquet(curves_path, index=False)
+    # A run whose source returned no rx1day curves.
+    write_profile(p, prof, "synthetic", [curves[curves.variable != "rx1day"]])
     eng, _ = analyse_engineering(p, ws, prof)
     rain = eng.set_index("row_id").loc[R_RAIN]
     assert rain["computed"] == "no_hazard_data"
     assert rain["conclusion"] == ""
     # One period missing: computed from the rest, but left for the engineer.
     keep = (curves.variable != "rx1day") | (curves.period != "2080")
-    curves[keep].to_parquet(curves_path, index=False)
+    write_profile(p, prof, "synthetic", [curves[keep]])
     eng, _ = analyse_engineering(p, ws, prof)
     rain = eng.set_index("row_id").loc[R_RAIN]
     assert rain["computed"] == "vulnerable" and rain["conclusion"] == ""

@@ -352,8 +352,7 @@ def test_risk_matrix_gate_and_workshop_log(tmp_path: Path) -> None:
     p = Project.load(root)
     assert gate_state(p, "risk_matrix") == "stale"
     assert any(
-        "differ from the current climate profile" in e
-        for e in check_gate(p, "risk_matrix").errors
+        "differs from a rebuild" in e for e in check_gate(p, "risk_matrix").errors
     )
 
 

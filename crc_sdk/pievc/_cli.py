@@ -44,7 +44,7 @@ from ._sufficiency import (
     limitations,
     write_decisions_template,
 )
-from ._worksheet import build_worksheet, score, summary, validate
+from ._worksheet import score, summary, validate
 
 
 def _load_ws(project: Project) -> pd.DataFrame:
@@ -164,21 +164,16 @@ def cmd_worksheet(a: argparse.Namespace) -> int:
             )
         print(f"WARN {msg}")
     prev = pd.read_parquet(p.worksheet_path) if p.worksheet_path.exists() else None
-    if p.charter.tier == "portfolio":
-        ws, notes = build_worksheet(p, prof, None)
-        f = p.root / PF.ARCHETYPES_PATH
-        arch = PF.build_archetypes(p, ws, pd.read_parquet(f) if f.exists() else None)
-        arch.to_parquet(f, index=False)
-        ws, v = PF.apply(p, ws, arch)
-        for e in v.errors:
-            print(f"ERROR {e}")
+    ws, arch, v, notes = PF.assemble(p, prof, prev)
+    for e in v.errors:
+        print(f"ERROR {e}")
+    if arch is not None:
+        arch.to_parquet(p.root / PF.ARCHETYPES_PATH, index=False)
         ax = export_xlsx(p, arch, prof, p.root / PF.ARCHETYPES_XLSX)
         notes.append(
             f"{len(arch)} archetypes for {len(ws)} asset interactions -> {ax} "
             "(score Consequence there)"
         )
-    else:
-        ws, notes = build_worksheet(p, prof, prev)
     ws.to_parquet(p.worksheet_path, index=False)
     xl = export_xlsx(p, ws, prof)
     p.record("worksheet", {**summary(p, ws)})

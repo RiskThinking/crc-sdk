@@ -78,7 +78,14 @@ class Readiness:
 
 
 def evidence(project: Project, gate: Gate | str) -> str:
-    return project.file_hash(GATE_FILES[gate])
+    """Hash of every file the gate depends on. Gates that rest on the climate
+    profile also cover the hazard table it was built from."""
+    from ._profile import PROFILE_INPUTS, profile_inputs
+
+    files = GATE_FILES[gate]
+    if "outputs/climate_profile.parquet" in files:
+        files = files + profile_inputs(project)[len(PROFILE_INPUTS) :]
+    return project.file_hash(files)
 
 
 _SignOff = dict[str, str | list[str]]
@@ -203,32 +210,22 @@ def check(project: Project, gate: Gate | str) -> Readiness:
             return r
         ws = pd.read_parquet(project.worksheet_path)
         prof = pd.read_parquet(project.profile_path)
-        cur = prof.set_index(["asset_id", "indicator_id", "period"])["likelihood"]
-        stale = 0
-        for p in ch.period_labels():
-            for row in ws[["asset_id", "indicator_id", f"L_{p}"]].itertuples(
-                index=False
-            ):
-                want, have = cur.get((row[0], row[1], p), pd.NA), row[2]
-                if pd.isna(want) != pd.isna(have) or (
-                    not pd.isna(want) and int(want) != int(have)
-                ):
-                    stale += 1
-        if stale:
+        # The saved worksheet must be what `pievc worksheet` would build now:
+        # same inventory and exposure, current Likelihoods, and (portfolio)
+        # current archetype and override inputs.
+        from . import _portfolio as PF
+
+        rebuilt, _, pv, _ = PF.assemble(project, prof, ws)
+        r.errors += pv.errors
+        drift = worksheet_drift(project, ws, rebuilt)
+        if drift:
             r.errors.append(
-                f"{stale} Likelihood values differ from the current climate "
-                "profile: run `pievc worksheet`"
+                "the saved worksheet differs from a rebuild from the current "
+                "inventory, exposure matrix, climate profile"
+                + (" and portfolio inputs" if ch.tier == "portfolio" else "")
+                + f" ({drift}): run `pievc worksheet`"
             )
         v = validate(project, ws)
-        if ch.tier == "portfolio":
-            from . import _portfolio as PF
-
-            af = project.root / PF.ARCHETYPES_PATH
-            if not af.exists():
-                r.errors.append("no archetypes: run `pievc worksheet`")
-            else:
-                _, pv = PF.apply(project, ws, pd.read_parquet(af))
-                r.errors += pv.errors
         r.errors += v.errors
         r.warnings += v.warnings
         n = int((ws.status == "awaiting_consequence").sum())
@@ -280,6 +277,51 @@ def check(project: Project, gate: Gate | str) -> Readiness:
                     f"{len(lim)} data limitations will be carried into the final report"
                 )
     return r
+
+
+def _cell(v: object) -> str:
+    if v is None or v is pd.NA or (isinstance(v, float) and v != v):
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def worksheet_drift(
+    project: Project, saved: pd.DataFrame, rebuilt: pd.DataFrame
+) -> str:
+    """Describe how ``saved`` differs from ``rebuilt`` ("" when they agree)."""
+    periods = project.charter.period_labels()
+    dims = project.charter.scoring.consequence_dimensions
+    cols = ["exposure_default", "exposure", "exposure_note", "rationale", "C"]
+    cols += ["triage", "status"]
+    cols += [f"C_{d}" for d in dims]
+    cols += [f"{k}_{p}" for p in periods for k in ("L", "R", "band")]
+    a, b = saved.set_index("row_id"), rebuilt.set_index("row_id")
+    parts = []
+    missing, extra = (
+        sorted(set(b.index) - set(a.index)),
+        sorted(set(a.index) - set(b.index)),
+    )
+    if missing:
+        parts.append(f"{len(missing)} interactions missing, e.g. {missing[0]}")
+    if extra:
+        parts.append(
+            f"{len(extra)} interactions no longer in the inventory, e.g. {extra[0]}"
+        )
+    common = a.index.intersection(b.index)
+    changed = []
+    for c in cols:
+        if c not in a.columns or c not in b.columns:
+            continue
+        x = a.loc[common, c].map(_cell)
+        y = b.loc[common, c].map(_cell)
+        for rid in common[(x != y).to_numpy()]:
+            changed.append(f"{rid} {c} {x[rid]!r} -> {y[rid]!r}")
+    if changed:
+        rows = {c.split(" ", 1)[0] for c in changed}
+        parts.append(f"{len(rows)} rows changed, e.g. {changed[0]}")
+    return "; ".join(parts)
 
 
 def sign(

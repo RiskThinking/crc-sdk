@@ -345,5 +345,9 @@ def import_xlsx(project: Project, path: Path, canonical: pd.DataFrame) -> Import
     for c in ("exposure_note", "rationale", "workshop_notes"):
         merged[c] = merged[c].map(_norm)
     res.validation = validate(project, merged)  # on raw values, before coercion
+    if res.validation.errors:
+        # Invalid values (e.g. C = 2.5) cannot be scored; the caller gets the
+        # validation result naming each row and field, and no worksheet.
+        return res
     res.worksheet = score(project, merged)
     return res

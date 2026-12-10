@@ -189,6 +189,13 @@ def load_curves(project: Project) -> pd.DataFrame:
             f"no {CURVES_FILE}: re-run `pievc profile` (M3 stores the "
             "hazard curves Step 4 needs)"
         )
+    from ._profile import curves_are_current
+
+    if not curves_are_current(project):
+        raise ProjectError(
+            f"{CURVES_FILE} is not the one written with the current climate "
+            "profile (an interrupted or older run): re-run `pievc profile`"
+        )
     return pd.read_parquet(f)
 
 

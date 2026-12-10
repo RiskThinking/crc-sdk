@@ -125,6 +125,17 @@ def build_worksheet(
         for c in hcols:
             carried = prev[c].reindex(ws.index)
             ws[c] = carried.where(keep, ws[c].astype(object))
+        # Exposure is carried only where the workshop overrode the pre-screen;
+        # otherwise it follows the current exposure matrix.
+        if "exposure_default" in previous.columns and "exposure" in hcols:
+            old = previous.set_index("row_id")
+            overridden = (
+                old["exposure"].astype(str).str.strip().str.upper()
+                != old["exposure_default"].astype(str)
+            ).reindex(ws.index, fill_value=False)
+            ws["exposure"] = ws["exposure"].where(
+                overridden.astype(bool), ws["exposure_default"]
+            )
         ws = ws.reset_index()
         orphan = sorted(set(prev.index) - set(ws.row_id))
         scored_orphans = [

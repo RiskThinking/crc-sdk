@@ -19,11 +19,15 @@ Output (long, one row per asset x indicator x period):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import os
+import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -357,57 +361,96 @@ def _empty(
     }
 
 
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# Inputs that change the profile (elements / exposure matrix only affect the worksheet).
+PROFILE_INPUTS = ("charter.yaml", "assets.csv", "indicators.yaml")
+META_FILE = "climate_profile.meta.json"
+
+
+def profile_inputs(project: Project) -> tuple[str, ...]:
+    """Project files a profile is built from. A table hazard source counts too,
+    so replacing it in place makes the profile out of date."""
+    h = project.charter.hazard
+    table = (h.table_path,) if h.source == "table" and h.table_path else ()
+    return PROFILE_INPUTS + table
+
+
 def write_profile(
     project: Project,
     profile: pd.DataFrame,
     data_version: str,
     curves: list[pd.DataFrame] | None = None,
 ) -> None:
-    """Persist the profile plus the inputs it was built from (for gate staleness).
+    """Persist the profile, its hazard curves and its metadata as one generation.
 
-    The hazard curves file always matches this profile: it holds ``curves`` (empty
-    when nothing was pulled), and a profile written without curves removes any
-    file left by an earlier run, so Step 4 never reads curves of another profile.
+    All three are written to staging files first and only then moved into place,
+    metadata last. The metadata records each file's checksum, so a run that fails
+    part way leaves the previous generation current, or none, never a profile
+    paired with another run's curves. ``curves=None`` removes the curves file, so
+    Step 4 never reads the curves of another profile.
     """
-    profile.to_parquet(project.profile_path, index=False)
-    path = project.root / CURVES_FILE
-    if curves is None:
-        path.unlink(missing_ok=True)
-    else:
-        frame = (
-            pd.concat(curves, ignore_index=True)
-            if curves
-            else pd.DataFrame(columns=CURVE_COLUMNS)
-        )
-        frame.to_parquet(path, index=False)
-    (project.out / "climate_profile.meta.json").write_text(
-        json.dumps(
-            {
-                "profile_inputs": project.file_hash(PROFILE_INPUTS),
-                "data_version": data_version,
-            },
-            indent=1,
-        ),
-        encoding="utf-8",
-    )
+    out = {
+        "profile": project.profile_path,
+        "curves": project.root / CURVES_FILE,
+        "meta": project.out / META_FILE,
+    }
+    staged = {
+        k: v.with_name(f".{v.name}.{uuid.uuid4().hex}.tmp") for k, v in out.items()
+    }
+    try:
+        profile.to_parquet(staged["profile"], index=False)
+        if curves is not None:
+            frame = (
+                pd.concat(curves, ignore_index=True)
+                if curves
+                else pd.DataFrame(columns=CURVE_COLUMNS)
+            )
+            frame.to_parquet(staged["curves"], index=False)
+        meta = {
+            "profile_inputs": project.file_hash(profile_inputs(project)),
+            "data_version": data_version,
+            "profile_sha256": _sha256(staged["profile"]),
+            "curves_sha256": _sha256(staged["curves"]) if curves is not None else "",
+        }
+        staged["meta"].write_text(json.dumps(meta, indent=1), encoding="utf-8")
+        if curves is None:
+            out["curves"].unlink(missing_ok=True)
+        else:
+            os.replace(staged["curves"], out["curves"])
+        os.replace(staged["profile"], out["profile"])
+        os.replace(staged["meta"], out["meta"])
+    finally:
+        for path in staged.values():
+            path.unlink(missing_ok=True)
 
 
 def profile_meta(project: Project) -> dict[str, str]:
-    f = project.out / "climate_profile.meta.json"
+    f = project.out / META_FILE
     if not f.exists():
         return {}
     meta: dict[str, str] = json.loads(f.read_text(encoding="utf-8"))
     return meta
 
 
-# Inputs that change the profile (elements / exposure matrix only affect the worksheet).
-PROFILE_INPUTS = ("charter.yaml", "assets.csv", "indicators.yaml")
+def curves_are_current(project: Project) -> bool:
+    """The hazard curves file is the one written with the current profile."""
+    m = profile_meta(project)
+    path = project.root / CURVES_FILE
+    want = m.get("curves_sha256", "")
+    return bool(m) and (_sha256(path) == want if path.exists() else want == "")
 
 
 def profile_is_current(project: Project) -> bool:
+    """The profile, its curves and its metadata are one complete generation, built
+    from the current inputs and hazard table."""
     m = profile_meta(project)
     return (
         bool(m)
         and project.profile_path.exists()
-        and m.get("profile_inputs") == project.file_hash(PROFILE_INPUTS)
+        and m.get("profile_inputs") == project.file_hash(profile_inputs(project))
+        and m.get("profile_sha256") == _sha256(project.profile_path)
+        and curves_are_current(project)
     )
