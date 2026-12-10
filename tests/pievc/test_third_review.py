@@ -141,3 +141,20 @@ def test_table_source_reads_compressed_csv(tmp_path: Path, suffix: str) -> None:
     assert len(src.df) == len(df)
     assert set(src.df.columns) == set(df.columns)
     assert src.data_version().endswith(hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def test_zst_table_without_zstandard_says_what_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import importlib.util
+
+    path = tmp_path / "hazard.csv.zst"
+    path.write_bytes(b"\x28\xb5\x2f\xfd")  # zstd magic; never parsed
+    real = importlib.util.find_spec
+
+    def no_zstandard(name: str, *a: object, **k: object) -> object:
+        return None if name == "zstandard" else real(name)
+
+    monkeypatch.setattr(importlib.util, "find_spec", no_zstandard)
+    with pytest.raises(ValueError, match="needs the 'zstandard' package"):
+        TableSource(path)

@@ -16,6 +16,7 @@ Two backends:
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import io
 import json
 from collections.abc import Sequence
@@ -224,13 +225,18 @@ class TableSource:
         # names the snapshot the rows came from, even if the file is replaced.
         raw = self.path.read_bytes()
         self.sha256 = hashlib.sha256(raw).hexdigest()
+        compression = _COMPRESSION.get(self.path.suffix.lower())
+        if compression == "zstd" and importlib.util.find_spec("zstandard") is None:
+            # pandas needs the optional zstandard package, which crc-sdk does
+            # not depend on; say so rather than fail inside pandas.
+            raise ValueError(
+                f"{self.path}: reading a .zst table needs the 'zstandard' "
+                "package (pip install zstandard), or use parquet or .csv.gz"
+            )
         df = (
             pd.read_parquet(io.BytesIO(raw))
             if self.path.suffix == ".parquet"
-            else pd.read_csv(
-                io.BytesIO(raw),
-                compression=_COMPRESSION.get(self.path.suffix.lower()),
-            )
+            else pd.read_csv(io.BytesIO(raw), compression=compression)
         )
         need = {"variable", "scenario", "window_start", "window_end", "q", "value"}
         miss = need - set(df.columns)
