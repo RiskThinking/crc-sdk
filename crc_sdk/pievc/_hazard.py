@@ -171,10 +171,13 @@ class CrcOpenSource:
             },
             location=PointColumns(longitude="longitude", latitude="latitude"),
         )
+        # Resolve the period first: it inspects the release once, so the client
+        # built next is pinned to that release for this and every later read.
+        period = self._period(variable, scenario, window)
         table = (
             self._src()
             .select(area=area, variables=f"crc:{variable}", scenarios=scenario)
-            .select(periods=self._period(variable, scenario, window))
+            .select(periods=period)
             .evaluate(book, spatial=SpatialMatch.covering())
             .return_periods(rps)
             .read()

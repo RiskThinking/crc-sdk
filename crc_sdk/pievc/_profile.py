@@ -416,15 +416,48 @@ def write_profile(
             "curves_sha256": _sha256(staged["curves"]) if curves is not None else "",
         }
         staged["meta"].write_text(json.dumps(meta, indent=1), encoding="utf-8")
-        if curves is None:
-            out["curves"].unlink(missing_ok=True)
-        else:
-            os.replace(staged["curves"], out["curves"])
-        os.replace(staged["profile"], out["profile"])
-        os.replace(staged["meta"], out["meta"])
+        _publish(
+            [
+                (out["curves"], staged["curves"] if curves is not None else None),
+                (out["profile"], staged["profile"]),
+                (out["meta"], staged["meta"]),  # last: it commits the generation
+            ]
+        )
     finally:
         for path in staged.values():
             path.unlink(missing_ok=True)
+
+
+def _publish(plan: list[tuple[Path, Path | None]]) -> None:
+    """Move staged files into place (None removes the target). Each file being
+    replaced is first moved aside; if any step fails, every target is restored,
+    so an error never leaves a mix of two generations. A process killed between
+    the moves can leave one, which ``profile_is_current`` rejects."""
+    uid = uuid.uuid4().hex
+    done: list[tuple[Path, Path | None]] = []
+    try:
+        for target, new in plan:
+            aside = target.with_name(f".{target.name}.{uid}.bak")
+            if target.exists():
+                os.replace(target, aside)
+                done.append((target, aside))
+            else:
+                done.append((target, None))
+            if new is not None:
+                os.replace(new, target)
+    except BaseException:
+        # Restore every target, even if one restore fails, then re-raise.
+        for target, backup in reversed(done):
+            try:
+                target.unlink(missing_ok=True)
+                if backup is not None:
+                    os.replace(backup, target)
+            except OSError:
+                log.exception("could not restore %s from %s", target, backup)
+        raise
+    for _, backup in done:
+        if backup is not None:
+            backup.unlink(missing_ok=True)
 
 
 def profile_meta(project: Project) -> dict[str, str]:

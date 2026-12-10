@@ -216,3 +216,58 @@ def test_import_returns_validation_for_values_that_cannot_be_scored(
     res = import_workbook(p, tmp_path / "bad.xlsx", ws)
     assert not res.ok and res.worksheet is None
     assert any(RID in e and "C_service" in e for e in res.validation.errors)
+
+
+def test_failed_publish_restores_the_previous_generation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    from crc_sdk.pievc import _profile
+
+    p, _, prof = _setup(tmp_path)
+    curves_path = p.root / ProjectFile.HAZARD_CURVES.value
+    before = {
+        path: path.read_bytes()
+        for path in (p.profile_path, curves_path, p.out / _profile.META_FILE)
+    }
+    real_replace = os.replace
+
+    def fail_on_meta(src: str | Path, dst: str | Path) -> None:
+        # Fail moving the new metadata in; the rollback's own moves succeed.
+        if Path(dst).name == _profile.META_FILE and Path(src).suffix == ".tmp":
+            raise OSError("disk full")
+        real_replace(src, dst)
+
+    monkeypatch.setattr("crc_sdk.pievc._profile.os.replace", fail_on_meta)
+    with pytest.raises(OSError):
+        write_profile(p, prof.assign(p_annual=prof.p_annual / 2), "synthetic", None)
+    monkeypatch.undo()
+    assert {path: path.read_bytes() for path in before} == before
+    assert profile_is_current(p)
+    assert not [f for f in p.root.rglob(".*") if f.suffix in {".tmp", ".bak"}]
+
+
+def test_first_crc_open_read_is_pinned(monkeypatch: pytest.MonkeyPatch) -> None:
+    from crc_sdk.pievc._hazard import CrcOpenSource
+
+    seen: list[object] = []
+    source = CrcOpenSource()
+
+    def period(variable: str, scenario: str, window: Window) -> object:
+        source._release = "release-1"  # type: ignore[assignment]
+        return None
+
+    class Stop(Exception):
+        pass
+
+    def client() -> object:
+        seen.append(source._release)
+        raise Stop
+
+    monkeypatch.setattr(source, "_period", period)
+    monkeypatch.setattr(source, "_src", client)
+    asset = Asset(asset_id="A", lat=49.2, lon=-123.1)
+    with pytest.raises(Stop):
+        source.quantiles([asset], "rx1day", "ssp585", Window(2021, 2030), [0.5])
+    assert seen == ["release-1"]
