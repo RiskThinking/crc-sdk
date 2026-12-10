@@ -129,3 +129,15 @@ def test_archetype_exposure_override_survives_a_rebuild(
     rebuilt = pd.read_parquet(p.root / ARCHETYPES).set_index("row_id")
     assert rebuilt.at[ARCH_RAIN, "exposure_default"] == a["exposure_default"] == "Y"
     assert rebuilt.at[ARCH_RAIN, "exposure"] == "N"
+
+
+@pytest.mark.parametrize("suffix", [".csv", ".csv.gz", ".csv.bz2", ".csv.xz"])
+def test_table_source_reads_compressed_csv(tmp_path: Path, suffix: str) -> None:
+    p, _, _ = _setup(tmp_path)
+    df = pd.read_parquet(p.root / "hazard.parquet")
+    path = tmp_path / f"hazard{suffix}"
+    df.to_csv(path, index=False)
+    src = TableSource(path)
+    assert len(src.df) == len(df)
+    assert set(src.df.columns) == set(df.columns)
+    assert src.data_version().endswith(hashlib.sha256(path.read_bytes()).hexdigest())

@@ -21,7 +21,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 import numpy as np
 import pandas as pd
@@ -200,6 +200,18 @@ class CrcOpenSource:
 
 
 # --------------------------------------------------------------------------- table
+# pandas infers compression only from a path; the table is parsed from bytes.
+_Compression = Literal["gzip", "bz2", "zip", "xz", "zstd", "tar"]
+_COMPRESSION: dict[str, _Compression] = {
+    ".gz": "gzip",
+    ".bz2": "bz2",
+    ".zip": "zip",
+    ".xz": "xz",
+    ".zst": "zstd",
+    ".tar": "tar",
+}
+
+
 class TableSource:
     """Quantiles from a file with columns: variable, scenario, window_start,
     window_end, (asset_id | h3_r5), q, value[, support_id]."""
@@ -215,7 +227,10 @@ class TableSource:
         df = (
             pd.read_parquet(io.BytesIO(raw))
             if self.path.suffix == ".parquet"
-            else pd.read_csv(io.BytesIO(raw))
+            else pd.read_csv(
+                io.BytesIO(raw),
+                compression=_COMPRESSION.get(self.path.suffix.lower()),
+            )
         )
         need = {"variable", "scenario", "window_start", "window_end", "q", "value"}
         miss = need - set(df.columns)
