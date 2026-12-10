@@ -120,6 +120,21 @@ def build_archetypes(
         for c in hcols:
             arch[c] = arch[c].astype(object)
         arch.loc[keep, hcols] = prev.loc[arch.index[keep], hcols].values
+        # Same rule as build_worksheet(): exposure is carried only where the
+        # workshop overrode the pre-screen; otherwise it follows the current
+        # exposure matrix.
+        if "exposure" in hcols:
+            old = previous.set_index("row_id")
+            if "exposure_default" in old.columns:
+                overridden = (
+                    old["exposure"].astype(str).str.strip().str.upper()
+                    != old["exposure_default"].astype(str)
+                ).reindex(arch.index, fill_value=False)
+            else:
+                overridden = pd.Series(False, index=arch.index)
+            arch["exposure"] = arch["exposure"].where(
+                overridden.astype(bool), arch["exposure_default"]
+            )
         arch = arch.reset_index()
     return score(project, arch)
 

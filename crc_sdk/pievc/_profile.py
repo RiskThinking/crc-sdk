@@ -36,7 +36,7 @@ from ._enums import ProjectFile
 from ._hazard import HazardSource, Window, resolve_window
 from ._indicators import FloatArray, indicator_probability
 from ._models import Asset, Indicator
-from ._project import Project, h3_center, h3_ring
+from ._project import Project, ProjectError, h3_center, h3_ring
 from ._scales import Scoring
 from ._variables import info, normalise
 
@@ -378,6 +378,27 @@ def profile_inputs(project: Project) -> tuple[str, ...]:
     return PROFILE_INPUTS + table
 
 
+def check_source_version(project: Project, data_version: str) -> None:
+    """Raise if a table ``data_version`` does not name the hazard table now
+    configured.
+
+    A table source records the checksum of the bytes it loaded. If the file was
+    replaced since, the profile was built from a snapshot that is no longer the
+    project's input and must not be published as current.
+    """
+    h = project.charter.hazard
+    if h.source != "table" or not h.table_path or not data_version.startswith("table:"):
+        return  # not built by a TableSource: nothing to compare
+    path = project.root / h.table_path
+    now = _sha256(path) if path.exists() else "<absent>"
+    if not data_version.endswith(f":sha256:{now}"):
+        raise ProjectError(
+            f"hazard table {h.table_path} changed while the profile was being "
+            f"built (profile data {data_version!r}, file now sha256:{now}); "
+            "run `pievc profile` again"
+        )
+
+
 def write_profile(
     project: Project,
     profile: pd.DataFrame,
@@ -390,8 +411,10 @@ def write_profile(
     metadata last. The metadata records each file's checksum, so a run that fails
     part way leaves the previous generation current, or none, never a profile
     paired with another run's curves. ``curves=None`` removes the curves file, so
-    Step 4 never reads the curves of another profile.
+    Step 4 never reads the curves of another profile. A table-sourced profile is
+    refused if the table file no longer matches the snapshot it was built from.
     """
+    check_source_version(project, data_version)
     out = {
         "profile": project.profile_path,
         "curves": project.root / CURVES_FILE,
@@ -416,6 +439,8 @@ def write_profile(
             "curves_sha256": _sha256(staged["curves"]) if curves is not None else "",
         }
         staged["meta"].write_text(json.dumps(meta, indent=1), encoding="utf-8")
+        # Checked again here: the input hash above was taken from the file now.
+        check_source_version(project, data_version)
         _publish(
             [
                 (out["curves"], staged["curves"] if curves is not None else None),

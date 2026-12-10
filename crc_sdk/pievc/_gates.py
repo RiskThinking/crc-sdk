@@ -290,15 +290,26 @@ def _cell(v: object) -> str:
 def worksheet_drift(
     project: Project, saved: pd.DataFrame, rebuilt: pd.DataFrame
 ) -> str:
-    """Describe how ``saved`` differs from ``rebuilt`` ("" when they agree)."""
+    """Describe how ``saved`` differs from ``rebuilt`` ("" when they agree).
+
+    Every column the rebuild derives from the inventory, exposure matrix and
+    climate profile is compared (probability, Likelihood and its sensitivity
+    included), as are the human inputs and the scores computed from them. A saved
+    worksheet missing any of these columns does not match.
+    """
     periods = project.charter.period_labels()
     dims = project.charter.scoring.consequence_dimensions
     cols = ["exposure_default", "exposure", "exposure_note", "rationale", "C"]
-    cols += ["triage", "status"]
+    cols += ["triage", "triage_period", "status", "L_sensitivity"]
     cols += [f"C_{d}" for d in dims]
-    cols += [f"{k}_{p}" for p in periods for k in ("L", "R", "band")]
-    a, b = saved.set_index("row_id"), rebuilt.set_index("row_id")
+    cols += [f"{k}_{p}" for p in periods for k in ("P", "L", "R", "band")]
     parts = []
+    absent = [c for c in ["row_id", *cols] if c in rebuilt and c not in saved]
+    if absent:
+        parts.append(f"missing columns {absent}")
+        if "row_id" in absent:
+            return "; ".join(parts)
+    a, b = saved.set_index("row_id"), rebuilt.set_index("row_id")
     missing, extra = (
         sorted(set(b.index) - set(a.index)),
         sorted(set(a.index) - set(b.index)),

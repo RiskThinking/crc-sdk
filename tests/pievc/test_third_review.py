@@ -1,0 +1,131 @@
+"""Regressions for the third review: table snapshots, profile-derived worksheet
+columns at the risk gate, and exposure carry-over in archetype rebuilds."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from crc_sdk.pievc import (
+    Project,
+    ProjectError,
+    TableSource,
+    check_gate,
+    profile_is_current,
+    write_profile,
+)
+from crc_sdk.pievc._cli import main
+from crc_sdk.pievc._hazard import CachedSource
+
+from .test_m3 import _setup
+from .test_m4 import ARCH_RAIN, ARCHETYPES, ARCHETYPES_XLSX, _worksheet
+from .test_m4 import root as root  # noqa: F401  (portfolio project fixture)
+from .test_pipeline import _edit
+
+
+def _drift_errors(p: Project) -> list[str]:
+    return [e for e in check_gate(p, "risk_matrix").errors if "differs" in e]
+
+
+def test_table_version_names_the_snapshot_it_loaded(tmp_path: Path) -> None:
+    p, _, prof = _setup(tmp_path)
+    table = p.root / "hazard.parquet"
+    old_sha = hashlib.sha256(table.read_bytes()).hexdigest()
+    src = TableSource(table)
+    df = pd.read_parquet(table)
+    df["value"] = df["value"] + 50
+    df.to_parquet(table, index=False)
+    new_sha = hashlib.sha256(table.read_bytes()).hexdigest()
+
+    # The version names the bytes the rows came from, not the file as it is now,
+    # so a cache keyed by it cannot serve old rows under the new checksum.
+    assert src.data_version().endswith(old_sha)
+    assert TableSource(table).data_version().endswith(new_sha)
+    cached = CachedSource(src, tmp_path / "cache")
+    assert (
+        cached.data_version()
+        != CachedSource(TableSource(table), tmp_path / "cache").data_version()
+    )
+
+    # A profile built from the old snapshot is not published as current.
+    before = p.profile_path.read_bytes()
+    with pytest.raises(ProjectError, match="changed while the profile"):
+        write_profile(p, prof, src.data_version())
+    assert p.profile_path.read_bytes() == before
+    assert not profile_is_current(p)  # the table changed; a rebuild is needed
+    write_profile(p, prof, TableSource(table).data_version())
+    assert profile_is_current(p)
+
+
+def test_gate_compares_probability_and_sensitivity(tmp_path: Path) -> None:
+    p, _, _ = _setup(tmp_path, tier="hlsg")
+    assert _drift_errors(p) == []
+    ws = pd.read_parquet(p.worksheet_path)
+    period = p.charter.period_labels()[0]
+    col = f"P_{period}"
+    values = ws[col].to_numpy(dtype=float).copy()
+    i = int((~np.isnan(values)).argmax())
+    values[i] *= 1.001  # stays in the same Likelihood band
+    saved = ws.assign(**{col: values})
+    saved.to_parquet(p.worksheet_path, index=False)
+    errors = _drift_errors(Project.load(p.root))
+    assert errors and col in errors[0]
+
+    ws.drop(columns=["L_sensitivity"]).to_parquet(p.worksheet_path, index=False)
+    errors = _drift_errors(Project.load(p.root))
+    assert errors and "missing columns ['L_sensitivity']" in errors[0]
+
+    ws.to_parquet(p.worksheet_path, index=False)
+    assert _drift_errors(Project.load(p.root)) == []
+
+
+def test_archetype_exposure_follows_a_changed_matrix(
+    root: Path,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    p, arch, _ = _worksheet(root)
+    a = arch.set_index("row_id").loc[ARCH_RAIN]
+    assert a["exposure_default"] == "Y"
+    _edit(
+        p.root / ARCHETYPES_XLSX,
+        tmp_path / "a.xlsx",
+        {ARCH_RAIN: {"C_service": 5, "rationale": "drains overwhelmed"}},
+    )
+    assert main(["import", str(root), str(tmp_path / "a.xlsx")]) == 0
+
+    matrix = pd.read_csv(p.root / "exposure_matrix.csv")
+    matrix.loc[matrix.element_type == a["element_type"], a["hazard"]] = "N"
+    matrix.to_csv(p.root / "exposure_matrix.csv", index=False)
+    assert main(["worksheet", str(root)]) == 0
+
+    p = Project.load(root)
+    rebuilt = pd.read_parquet(p.root / ARCHETYPES).set_index("row_id")
+    assert rebuilt.at[ARCH_RAIN, "exposure_default"] == "N"
+    assert rebuilt.at[ARCH_RAIN, "exposure"] == "N"
+    assert rebuilt.at[ARCH_RAIN, "status"] == "screened_out"
+    ws = pd.read_parquet(p.worksheet_path)
+    assert (ws.exposure == ws.exposure_default).all()
+    r = check_gate(p, "risk_matrix")
+    assert not [e for e in r.errors if "overridden" in e or "differs" in e]
+
+
+def test_archetype_exposure_override_survives_a_rebuild(
+    root: Path,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    p, arch, _ = _worksheet(root)
+    a = arch.set_index("row_id").loc[ARCH_RAIN]
+    _edit(
+        p.root / ARCHETYPES_XLSX,
+        tmp_path / "a.xlsx",
+        {ARCH_RAIN: {"exposure": "N", "exposure_note": "raised on a berm"}},
+    )
+    assert main(["import", str(root), str(tmp_path / "a.xlsx")]) == 0
+    assert main(["worksheet", str(root)]) == 0
+    rebuilt = pd.read_parquet(p.root / ARCHETYPES).set_index("row_id")
+    assert rebuilt.at[ARCH_RAIN, "exposure_default"] == a["exposure_default"] == "Y"
+    assert rebuilt.at[ARCH_RAIN, "exposure"] == "N"

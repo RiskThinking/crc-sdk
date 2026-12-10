@@ -16,6 +16,7 @@ Two backends:
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -207,10 +208,14 @@ class TableSource:
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
+        # Read the file once and hash those same bytes, so the version always
+        # names the snapshot the rows came from, even if the file is replaced.
+        raw = self.path.read_bytes()
+        self.sha256 = hashlib.sha256(raw).hexdigest()
         df = (
-            pd.read_parquet(self.path)
+            pd.read_parquet(io.BytesIO(raw))
             if self.path.suffix == ".parquet"
-            else pd.read_csv(self.path)
+            else pd.read_csv(io.BytesIO(raw))
         )
         need = {"variable", "scenario", "window_start", "window_end", "q", "value"}
         miss = need - set(df.columns)
@@ -226,8 +231,7 @@ class TableSource:
         ] = {}
 
     def data_version(self) -> str:
-        h = hashlib.sha256(self.path.read_bytes()).hexdigest()
-        return f"table:{self.path.name}:sha256:{h}"
+        return f"table:{self.path.name}:sha256:{self.sha256}"
 
     def _index(
         self, variable: str, scenario: str, window: Window
