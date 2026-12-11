@@ -18,6 +18,7 @@ from crc_sdk.pievc import (
     indicator_probability,
     init_actions,
     make_source,
+    quantile,
     write_profile,
 )
 from crc_sdk.pievc._engineering import CAP_COLUMNS
@@ -66,6 +67,19 @@ def test_probability_above_an_atom_uses_the_whole_atom() -> None:
     assert indicator_probability(q, v, "<", 0.0, "hot_days").p == pytest.approx(
         0.0, abs=1e-5
     )
+
+
+def test_tail_completed_curve_still_flags_extrapolation() -> None:
+    # Loads and probabilities beyond the knots come from the linear tail
+    # completion, so they must be flagged for the engineering warning.
+    q = [0.1, 0.3, 0.5, 0.7, 0.9]
+    v = [0.0, 0.0, 0.0, 10.0, 20.0]
+    beyond = indicator_probability(q, v, ">", 30.0, "hot_days")
+    assert {"tail_completed", "extrapolated"} <= set(beyond.flags)
+    inside = indicator_probability(q, v, ">", 15.0, "hot_days")
+    assert "extrapolated" not in inside.flags
+    _, flags = quantile(q, v, 0.99, "hot_days")
+    assert {"tail_completed", "extrapolated"} <= set(flags)
 
 
 def _capacity(p: Project) -> None:

@@ -154,7 +154,7 @@ def indicator_probability(
         p = d.cdf(t, inclusive=True)
     flags = list(f.flags)
     lo, hi = f.value_interval
-    if not flags and not lo <= t <= hi:
+    if "degenerate" not in flags and not lo <= t <= hi:
         flags.append("extrapolated")
     return IndicatorResult(
         p=float(np.clip(float(p), P_FLOOR, 1 - P_FLOOR)),
@@ -171,6 +171,6 @@ def quantile(
     f = _fit(q, v, variable)
     qa, _ = _clean(q, v)
     flags = list(f.flags)
-    if not flags and not qa[0] <= qt <= qa[-1]:
+    if "degenerate" not in flags and not qa[0] <= qt <= qa[-1]:
         flags.append("extrapolated")
     return float(f.distribution.quantile(float(qt))), flags
