@@ -1,30 +1,40 @@
 """Indicator probability: annual P(indicator condition) from a quantile curve.
 
-Given an annual-value distribution sampled as (q_i, v_i) -- v_i the q_i-quantile --
-the CDF F(x) is interpolated on the Gumbel reduced variate z = -ln(-ln F), which is
-linear in x for a Gumbel distribution and close to linear for most annual extremes.
-Outside the sampled range z is extrapolated linearly from the three end samples and the
-result is flagged ``extrapolated``.
+The numerical policy belongs to crc-framework. Each quantile curve (q_i, v_i),
+v_i the q_i-quantile of the annual value, is fitted once with
+``crc_framework.fit_quantiles`` into a ``Distribution``; probabilities and
+quantiles are then read from that distribution:
 
-    operator > / >=  ->  P = 1 - F(threshold)     (exceedance)
-    operator < / <=  ->  P = F(threshold)         (non-exceedance, e.g. tn_min < -30)
+    operator >   ->  P = exceedance(threshold, inclusive=False)  = P(X > t)
+    operator >=  ->  P = exceedance(threshold, inclusive=True)   = P(X >= t)
+    operator <   ->  P = cdf(threshold, inclusive=False)         = P(X < t)
+    operator <=  ->  P = cdf(threshold, inclusive=True)          = P(X <= t)
 
-Strict vs non-strict operators are treated identically except at atoms (ties): for
-count variables with many zero years, F is evaluated right-continuously for ">" and
-"<=" and left-continuously for ">=" and "<".
+Candidate families follow the variable's kind (see ``fit_specification``):
+annual maxima, totals and counts select between right Gumbel and GEV, annual
+minima between left Gumbel and minimum Weibull, by normalised RMSE over the
+knots. A curve with several knots tied at its lowest value (e.g. years with no
+hot days) is fitted as a hurdle: a point mass there plus a parametric tail. A
+flat curve is a point mass. A curve with too few knots for a parametric fit is
+the framework's quantile distribution, completed linearly to declared endpoints
+and flagged ``tail_completed``. A threshold outside the knots' value range is
+flagged ``extrapolated``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import TypeAlias
 
+import crc_framework as cf
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
 from ._enums import Operator
+from ._variables import info
 
 P_FLOOR = 1e-6
 
@@ -33,6 +43,9 @@ QuantileSamples: TypeAlias = (
     "Sequence[float] | npt.NDArray[np.float64] | pd.Series[float]"
 )
 FloatArray = npt.NDArray[np.float64]
+
+_NRMSE = cf.SelectionCriterion.NORMALIZED_ROOT_MEAN_SQUARE_ERROR
+_F = cf.DistributionFamily
 
 
 @dataclass
@@ -46,73 +59,77 @@ class IndicatorResult:
         return 1.0 / self.p if self.p > 0 else float("inf")
 
 
-def _dedupe(q: FloatArray, v: FloatArray, right: bool) -> tuple[FloatArray, FloatArray]:
-    """Collapse tied values: keep max q (right-continuous) or min q
-    (left-continuous)."""
-    uv = np.unique(v)
-    uq = np.array([q[v == x].max() if right else q[v == x].min() for x in uv])
-    return uv, uq
+@dataclass(frozen=True)
+class _Fitted:
+    distribution: cf.Distribution
+    value_interval: tuple[float, float]
+    flags: tuple[str, ...]
 
 
-def _z(q: QuantileSamples | float) -> npt.NDArray[np.float64]:
-    """Gumbel reduced variate: linear in x for a Gumbel distribution."""
-    q = np.clip(np.asarray(q, dtype=float), P_FLOOR, 1 - P_FLOOR)
-    return -np.log(-np.log(q))
-
-
-def _zinv(z: float) -> float:
-    return float(np.exp(-np.exp(-z)))
-
-
-def _tail_fit(x: FloatArray, y: FloatArray) -> tuple[float, float]:
-    """Least-squares line y = a + b x through tail points."""
-    if len(x) < 2 or np.ptp(x) == 0:
-        return float(y.mean()), 0.0
-    b, a = np.polyfit(x, y, 1)
-    return float(a), float(b)
-
-
-def cdf(
-    q: QuantileSamples, v: QuantileSamples, x: float, right: bool = True
-) -> tuple[float, list[str]]:
-    """F(x) = P(X <= x) (right) or P(X < x) (left) from quantile samples."""
-    q = np.asarray(q, dtype=float)
-    v = np.asarray(v, dtype=float)
-    m = np.isfinite(q) & np.isfinite(v)
-    q, v = q[m], v[m]
-    if q.size < 2:
-        raise ValueError("need at least two finite quantile samples")
-    order = np.argsort(q)
-    q, v = q[order], np.maximum.accumulate(v[order])  # enforce monotone quantile fn
-    # At a tied value (an atom, e.g. years with zero hot days) F jumps from the
-    # lowest to the highest probability level reaching it. Only an evaluation
-    # exactly at the atom differs between P(X <= x) and P(X < x); everywhere
-    # else F runs from the top of one atom to the bottom of the next.
-    uv, hi = _dedupe(q, v, right=True)
-    _, lo = _dedupe(q, v, right=False)
-    flags: list[str] = []
-    exact = np.flatnonzero(uv == x)
-    if exact.size:
-        F = float(hi[exact[0]] if right else lo[exact[0]])
-        return float(np.clip(F, P_FLOOR, 1 - P_FLOOR)), (
-            ["degenerate"] if uv.size == 1 else []
-        )
-    if uv.size == 1:  # degenerate (all samples equal): step function
-        F = float(hi[0]) if x > uv[0] else 0.0
-        return float(np.clip(F, P_FLOOR, 1 - P_FLOOR)), ["degenerate"]
-    if x > uv[-1] or x < uv[0]:
-        k = min(3, uv.size)
-        upper = x > uv[-1]
-        sl = slice(-k, None) if upper else slice(0, k)
-        a, b = _tail_fit(uv[sl], _z(hi if upper else lo)[sl])
-        b = max(b, 1e-9)  # CDF must increase with x
-        F = _zinv(a + b * x)
-        flags.append("extrapolated")
+def _specification(kind: str, atom: float | None) -> cf.ModelSelection:
+    """The crc-framework fit for a curve of the given variable kind; ``atom`` is
+    the value of a point mass at the curve's lower end, if any."""
+    if kind == "annual_min":
+        families = (_F.GUMBEL_LEFT, _F.WEIBULL_MINIMUM)
     else:
-        i = int(np.searchsorted(uv, x)) - 1  # uv[i] < x < uv[i + 1]
-        z0, z1 = float(_z(hi[i])), float(_z(lo[i + 1]))
-        F = _zinv(z0 + (z1 - z0) * (x - uv[i]) / (uv[i + 1] - uv[i]))
-    return float(np.clip(F, P_FLOOR, 1 - P_FLOOR)), flags
+        families = (_F.GUMBEL_RIGHT, _F.GENERALIZED_EXTREME_VALUE)
+    candidates: tuple[cf.FitSpec, ...]
+    if atom is not None:
+        candidates = tuple(
+            cf.HurdleQuantileFit(family=f, atom_location=atom) for f in families
+        )
+    else:
+        candidates = tuple(cf.QuantileFit(family=f) for f in families)
+    return cf.ModelSelection(candidates=candidates, criterion=_NRMSE)
+
+
+def _clean(q: QuantileSamples, v: QuantileSamples) -> tuple[FloatArray, FloatArray]:
+    qa = np.asarray(q, dtype=float)
+    va = np.asarray(v, dtype=float)
+    m = np.isfinite(qa) & np.isfinite(va)
+    qa, va = qa[m], va[m]
+    order = np.argsort(qa, kind="stable")
+    qa, va = qa[order], np.maximum.accumulate(va[order])  # monotone quantile fn
+    keep = np.concatenate([[True], np.diff(qa) > 0])  # one value per level
+    qa, va = qa[keep], va[keep]
+    if qa.size < 2:
+        raise ValueError("need at least two finite quantile samples")
+    return qa, va
+
+
+@lru_cache(maxsize=65536)
+def _fit_cached(
+    q: tuple[float, ...], v: tuple[float, ...], kind: str, floor: float | None
+) -> _Fitted:
+    va = np.asarray(v)
+    if va[0] == va[-1]:  # flat: every level has the same value
+        return _Fitted(
+            cf.Distribution.point_mass(float(va[0])),
+            (float(va[0]), float(va[0])),
+            ("degenerate",),
+        )
+    atom = float(va[0]) if int((va == va[0]).sum()) >= 2 else None
+    curve = cf.QuantileCurve(list(q), list(v))
+    span = (float(va[0]), float(va[-1]))
+    try:
+        result = cf.fit_quantiles(curve, _specification(kind, atom))
+    except cf.FitError:
+        # Too few knots for a parametric fit (e.g. two above an atom): the
+        # framework's quantile distribution, completed linearly to declared
+        # endpoints -- the physical floor where there is one, else one knot
+        # range beyond the knots.
+        width = span[1] - span[0]
+        lower = span[0] - width if floor is None else min(floor, span[0])
+        policy = cf.TailCompletion(lower=lower, upper=span[1] + width)
+        return _Fitted(curve.complete(policy), span, ("tail_completed",))
+    lo, hi = result.record.value_interval or span
+    return _Fitted(result.distribution, (float(lo), float(hi)), ())
+
+
+def _fit(q: QuantileSamples, v: QuantileSamples, variable: str) -> _Fitted:
+    qa, va = _clean(q, v)
+    vi = info(variable)
+    return _fit_cached(tuple(qa.tolist()), tuple(va.tolist()), vi.kind, vi.lower_bound)
 
 
 def indicator_probability(
@@ -120,38 +137,40 @@ def indicator_probability(
     v: QuantileSamples,
     operator: Operator | str,
     threshold: float,
+    variable: str = "",
 ) -> IndicatorResult:
-    q = np.asarray(q, dtype=float)
-    v = np.asarray(v, dtype=float)
-    if operator in (">", "<="):
-        F, flags = cdf(q, v, threshold, right=True)
+    """Annual probability that the indicator condition holds, read from the
+    crc-framework distribution fitted to the curve (q, v) of ``variable``."""
+    f = _fit(q, v, variable)
+    d, t = f.distribution, float(threshold)
+    op = Operator(operator)
+    if op == Operator.GT:
+        p = d.exceedance(t, inclusive=False)
+    elif op == Operator.GE:
+        p = d.exceedance(t, inclusive=True)
+    elif op == Operator.LT:
+        p = d.cdf(t, inclusive=False)
     else:
-        F, flags = cdf(q, v, threshold, right=False)
-    p = 1.0 - F if operator in (">", ">=") else F
-    med = float(np.interp(0.5, np.sort(q), np.maximum.accumulate(v[np.argsort(q)])))
+        p = d.cdf(t, inclusive=True)
+    flags = list(f.flags)
+    lo, hi = f.value_interval
+    if not flags and not lo <= t <= hi:
+        flags.append("extrapolated")
     return IndicatorResult(
-        p=float(np.clip(p, P_FLOOR, 1 - P_FLOOR)), median=med, flags=flags
+        p=float(np.clip(float(p), P_FLOOR, 1 - P_FLOOR)),
+        median=float(d.quantile(0.5)),
+        flags=flags,
     )
 
 
 def quantile(
-    q: QuantileSamples, v: QuantileSamples, qt: float
+    q: QuantileSamples, v: QuantileSamples, qt: float, variable: str = ""
 ) -> tuple[float, list[str]]:
-    """Value with non-exceedance probability qt, interpolated on the Gumbel reduced
-    variate (the inverse of :func:`cdf`); linear-in-z extrapolation beyond the
-    samples."""
-    q = np.asarray(q, dtype=float)
-    v = np.asarray(v, dtype=float)
-    m = np.isfinite(q) & np.isfinite(v)
-    q, v = q[m], v[m]
-    if q.size < 2:
-        raise ValueError("need at least two finite quantile samples")
-    order = np.argsort(q)
-    q, v = q[order], np.maximum.accumulate(v[order])
-    z, zt = _z(q), float(_z(qt))
-    if z[0] <= zt <= z[-1]:
-        return float(np.interp(zt, z, v)), []
-    k = min(3, q.size)
-    sl = slice(-k, None) if zt > z[-1] else slice(0, k)
-    a, b = _tail_fit(z[sl], v[sl])
-    return float(a + b * zt), ["extrapolated"]
+    """Value with non-exceedance probability ``qt``, read from the
+    crc-framework distribution fitted to the curve (q, v) of ``variable``."""
+    f = _fit(q, v, variable)
+    qa, _ = _clean(q, v)
+    flags = list(f.flags)
+    if not flags and not qa[0] <= qt <= qa[-1]:
+        flags.append("extrapolated")
+    return float(f.distribution.quantile(float(qt))), flags

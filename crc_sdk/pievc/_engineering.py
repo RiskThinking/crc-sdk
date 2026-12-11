@@ -311,8 +311,12 @@ def analyse(
                 except KeyError:
                     flags.add(f"no curve for {p}")
                     continue
-                load, f1 = quantile(g.q, g.value, 1 - 1 / T if upper else 1 / T)
-                pe = indicator_probability(g.q, g.value, ">" if upper else "<", C)
+                load, f1 = quantile(
+                    g.q, g.value, 1 - 1 / T if upper else 1 / T, ind.variable
+                )
+                pe = indicator_probability(
+                    g.q, g.value, ">" if upper else "<", C, ind.variable
+                )
                 flags.update(f1 + pe.flags)
                 margin = load - C if upper else C - load
                 vr = load / C if ratio else None

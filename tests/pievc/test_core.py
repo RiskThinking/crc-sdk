@@ -14,7 +14,6 @@ from crc_sdk.pievc import (
     indicator_probability,
 )
 from crc_sdk.pievc._hazard import resolve_window
-from crc_sdk.pievc._indicators import cdf
 from crc_sdk.pievc._variables import normalise
 
 GT, GE, LT, LE = Operator.GT, Operator.GE, Operator.LT, Operator.LE
@@ -61,7 +60,7 @@ def gumbel_sf(x: float, mu: float = 50.0, beta: float = 10.0) -> float:
 @pytest.mark.parametrize("x", [45.0, 60.0, 80.0, 100.0])
 def test_exceedance_matches_gumbel_inside_support(x: float) -> None:
     r = indicator_probability(QS, gumbel_q(QS), GT, x)
-    assert r.p == pytest.approx(gumbel_sf(x), rel=0.06, abs=2e-4)
+    assert r.p == pytest.approx(gumbel_sf(x), rel=1e-6)
     assert "extrapolated" not in r.flags
     assert r.median == pytest.approx(gumbel_q(np.array([0.5]))[0], rel=1e-6)
 
@@ -71,13 +70,13 @@ def test_exceedance_extrapolated_tail_is_reasonable() -> None:
     r = indicator_probability(QS, gumbel_q(QS), GT, x)
     assert "extrapolated" in r.flags
     assert r.p < 1e-3
-    assert r.p == pytest.approx(gumbel_sf(x), rel=0.5)
+    assert r.p == pytest.approx(gumbel_sf(x), rel=1e-6)  # the fitted Gumbel tail
 
 
 def test_lower_tail_operator() -> None:
     v = gumbel_q(QS)
     r = indicator_probability(QS, v, LT, 45.0)
-    assert r.p == pytest.approx(1 - gumbel_sf(45.0), rel=0.06)
+    assert r.p == pytest.approx(1 - gumbel_sf(45.0), rel=1e-6)
 
 
 def test_monotone_and_complementary() -> None:
@@ -91,17 +90,19 @@ def test_monotone_and_complementary() -> None:
 
 
 def test_count_variable_with_atom_at_zero() -> None:
-    # 40% of years have zero hot days
+    # 40% of years have zero hot days: a hurdle fit with a point mass at zero
     v = np.where(QS <= 0.4, 0.0, (QS - 0.4) * 50)
-    assert indicator_probability(QS, v, GT, 0).p == pytest.approx(0.6, abs=1e-9)
-    assert indicator_probability(QS, v, GE, 0).p == pytest.approx(0.99, abs=1e-9)
+    hot = "hot_days"
+    assert indicator_probability(QS, v, GT, 0, hot).p == pytest.approx(0.6, abs=1e-9)
+    assert indicator_probability(QS, v, GE, 0, hot).p == pytest.approx(1.0, abs=1e-5)
+    assert indicator_probability(QS, v, LE, 0, hot).p == pytest.approx(0.4, abs=1e-9)
 
 
 def test_non_monotone_input_is_repaired() -> None:
     v = gumbel_q(QS)
     v[5] = v[4] - 3  # sampling noise
-    F, _ = cdf(QS, v, 55.0)
-    assert 0 < F < 1
+    p = indicator_probability(QS, v, LE, 55.0).p
+    assert 0 < p < 1
 
 
 def test_kelvin_conversion_and_floor() -> None:

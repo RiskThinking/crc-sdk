@@ -2067,6 +2067,12 @@
           "name": "threshold",
           "kind": "positional_or_keyword",
           "annotation": "float"
+        },
+        {
+          "name": "variable",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": ""
         }
       ],
       "returns": "IndicatorResult"
@@ -2265,6 +2271,12 @@
           "name": "qt",
           "kind": "positional_or_keyword",
           "annotation": "float"
+        },
+        {
+          "name": "variable",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": ""
         }
       ],
       "returns": "tuple[float, list[str]]"

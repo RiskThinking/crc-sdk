@@ -124,6 +124,13 @@ rationale. `build_archetypes` and `apply_archetypes` do the same from Python.
   therefore realised by the earliest window, and this proxy is logged as a
   data limitation.
 - Temperatures arrive in Kelvin and are converted to °C.
+- Indicator probabilities and design-return-period loads come from
+  crc-framework. Each quantile curve is fitted with `fit_quantiles`: right
+  Gumbel or GEV for annual maxima, totals and counts, left Gumbel or minimum
+  Weibull for annual minima, and a hurdle fit when several knots sit at the
+  lowest value (such as years with no hot days). A flat curve is a point mass.
+  A curve with too few knots for a fit is completed to declared endpoints with
+  `TailCompletion` and flagged `tail_completed`.
 - Indicator thresholds may be stated in any compatible unit (for example `cm`
   or `in` for rainfall, `degF` for temperature, `km/h` for wind) and are
   converted to the variable's canonical unit before scoring. `Project.load`

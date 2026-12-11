@@ -273,24 +273,40 @@ def build_profile(
                     continue
                 for ind in inds:
 
-                    def prob(cv: Curve) -> float:
-                        return indicator_probability(
-                            cv.q, cv.v, ind.operator, thr[ind.indicator_id]
-                        ).p
+                    def prob(cv: Curve) -> float | None:
+                        try:
+                            return indicator_probability(
+                                cv.q,
+                                cv.v,
+                                ind.operator,
+                                thr[ind.indicator_id],
+                                variable,
+                            ).p
+                        except ValueError:  # a neighbour that cannot be fitted
+                            return None
 
-                    res = indicator_probability(
-                        c.q, c.v, ind.operator, thr[ind.indicator_id]
-                    )
+                    try:
+                        res = indicator_probability(
+                            c.q, c.v, ind.operator, thr[ind.indicator_id], variable
+                        )
+                    except ValueError as err:
+                        rows.append(
+                            _empty(a.asset_id, ind, period, str(err), str(window))
+                        )
+                        continue
                     L = scoring.likelihood(res.p)
                     sens = {
                         "edge": [res.p * (1 - margin), min(res.p * (1 + margin), 1.0)],
                         "time": [
-                            prob(alt[a.asset_id]) for alt in alt_t if a.asset_id in alt
+                            x
+                            for alt in alt_t
+                            if a.asset_id in alt
+                            and (x := prob(alt[a.asset_id])) is not None
                         ],
                         "space": [
-                            prob(alt_s[r])
+                            x
                             for r in ring_of.get(a.asset_id, [])
-                            if r in alt_s
+                            if r in alt_s and (x := prob(alt_s[r])) is not None
                         ],
                     }
                     ls = [

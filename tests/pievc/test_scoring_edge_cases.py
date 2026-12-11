@@ -32,14 +32,14 @@ QS = [0.01, 0.1, 0.5, 0.9, 0.99]
 @pytest.mark.parametrize(
     ("operator", "threshold", "expected"),
     [
-        ("<", 5.0, 0.99),  # above the point mass: nearly certain
-        ("<=", 5.0, 0.99),
-        (">=", 5.0, 0.01),  # only the tail above the last sampled level
-        (">", 5.0, 0.01),
-        ("<", 0.0, 0.01),  # at the atom: just the level below it
-        ("<=", 0.0, 0.99),
-        (">=", 0.0, 0.99),
-        (">", 0.0, 0.01),
+        ("<", 5.0, 1.0),  # every year is 0: a point mass
+        ("<=", 5.0, 1.0),
+        (">=", 5.0, 0.0),
+        (">", 5.0, 0.0),
+        ("<", 0.0, 0.0),  # at the point mass
+        ("<=", 0.0, 1.0),
+        (">=", 0.0, 1.0),
+        (">", 0.0, 0.0),
     ],
 )
 def test_point_mass_probabilities(
@@ -47,17 +47,25 @@ def test_point_mass_probabilities(
 ) -> None:
     flat = [0.0] * len(QS)
     result = indicator_probability(QS, flat, operator, threshold)
-    assert result.p == pytest.approx(expected)
+    assert result.p == pytest.approx(expected, abs=1e-5)  # P is floored at 1e-6
+    assert result.flags == ["degenerate"]
 
 
 def test_probability_above_an_atom_uses_the_whole_atom() -> None:
-    # Half of all years have zero hot days, then a spread of counts.
+    # Half of all years have zero hot days, then a spread of counts. Two knots
+    # above the atom are too few for a hurdle fit, so the framework completes
+    # the quantile curve to the variable's floor (0 days).
     q = [0.1, 0.3, 0.5, 0.7, 0.9]
     v = [0.0, 0.0, 0.0, 10.0, 20.0]
-    below_ten = indicator_probability(q, v, "<", 5.0).p
-    assert 0.5 < below_ten < 0.7
-    assert indicator_probability(q, v, ">=", 5.0).p == pytest.approx(1 - below_ten)
-    assert indicator_probability(q, v, "<", 0.0).p == pytest.approx(0.1)
+    below = indicator_probability(q, v, "<", 5.0, "hot_days")
+    assert "tail_completed" in below.flags
+    assert 0.5 < below.p < 0.7
+    above = indicator_probability(q, v, ">=", 5.0, "hot_days").p
+    assert above == pytest.approx(1 - below.p)
+    assert indicator_probability(q, v, "<=", 0.0, "hot_days").p == pytest.approx(0.5)
+    assert indicator_probability(q, v, "<", 0.0, "hot_days").p == pytest.approx(
+        0.0, abs=1e-5
+    )
 
 
 def _capacity(p: Project) -> None:
