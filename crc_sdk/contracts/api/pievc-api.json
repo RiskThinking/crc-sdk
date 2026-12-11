@@ -1733,22 +1733,6 @@
       ],
       "returns": "list[Finding]"
     },
-    "asset_ranking": {
-      "kind": "function",
-      "parameters": [
-        {
-          "name": "project",
-          "kind": "positional_or_keyword",
-          "annotation": "Project"
-        },
-        {
-          "name": "ws",
-          "kind": "positional_or_keyword",
-          "annotation": "pandas.DataFrame"
-        }
-      ],
-      "returns": "pandas.DataFrame"
-    },
     "build_archetypes": {
       "kind": "function",
       "parameters": [
@@ -1814,38 +1798,6 @@
         }
       ],
       "returns": "tuple[pandas.DataFrame, list[str]]"
-    },
-    "by_class": {
-      "kind": "function",
-      "parameters": [
-        {
-          "name": "project",
-          "kind": "positional_or_keyword",
-          "annotation": "Project"
-        },
-        {
-          "name": "ws",
-          "kind": "positional_or_keyword",
-          "annotation": "pandas.DataFrame"
-        }
-      ],
-      "returns": "pandas.DataFrame"
-    },
-    "by_hazard": {
-      "kind": "function",
-      "parameters": [
-        {
-          "name": "project",
-          "kind": "positional_or_keyword",
-          "annotation": "Project"
-        },
-        {
-          "name": "ws",
-          "kind": "positional_or_keyword",
-          "annotation": "pandas.DataFrame"
-        }
-      ],
-      "returns": "pandas.DataFrame"
     },
     "candidate_bands": {
       "kind": "function",
@@ -2280,22 +2232,6 @@
         }
       ],
       "returns": "tuple[float, list[str]]"
-    },
-    "residual_matrix": {
-      "kind": "function",
-      "parameters": [
-        {
-          "name": "project",
-          "kind": "positional_or_keyword",
-          "annotation": "Project"
-        },
-        {
-          "name": "reg",
-          "kind": "positional_or_keyword",
-          "annotation": "pandas.DataFrame"
-        }
-      ],
-      "returns": "pandas.DataFrame"
     },
     "response_risks": {
       "kind": "function",

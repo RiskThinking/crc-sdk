@@ -30,6 +30,79 @@ from crc_sdk.pievc import (
     summary,
 )
 
+
+# ------------------------------------------------------------------ summary tables
+# Presentation summaries of the worksheet and risk register, built on the public
+# crc_sdk.pievc interface.
+def by_class(project: Project, ws: pd.DataFrame) -> pd.DataFrame:
+    """Triage band counts per asset type (scored rows)."""
+    order = Scoring(project.charter.scoring).band_order()
+    types = {a.asset_id: a.asset_type or "unspecified" for a in project.assets}
+    s = ws[ws.status == "scored"].assign(asset_type=ws.asset_id.map(types))
+    if s.empty:
+        return pd.DataFrame()
+    t = pd.crosstab(s.asset_type, s.triage).reindex(columns=order[::-1], fill_value=0)
+    t["assets"] = s.groupby("asset_type").asset_id.nunique()
+    return t.reset_index()
+
+
+def by_hazard(project: Project, ws: pd.DataFrame) -> pd.DataFrame:
+    order = Scoring(project.charter.scoring).band_order()
+    s = ws[ws.status == "scored"]
+    if s.empty:
+        return pd.DataFrame()
+    t = pd.crosstab(s.hazard, s.triage).reindex(columns=order[::-1], fill_value=0)
+    t["assets affected"] = (
+        s[s.triage == order[-1]]
+        .groupby("hazard")
+        .asset_id.nunique()
+        .reindex(t.index)
+        .fillna(0)
+        .astype(int)
+    )
+    return t.reset_index()
+
+
+def asset_ranking(project: Project, ws: pd.DataFrame) -> pd.DataFrame:
+    """Assets ranked by number of rows in the top band, then the next, then worst R."""
+    ch = project.charter
+    order = Scoring(ch.scoring).band_order()[::-1]
+    periods = ch.period_labels()
+    s = ws[ws.status == "scored"].copy()
+    if s.empty:
+        return pd.DataFrame()
+    s["worst_R"] = s[[f"R_{p}" for p in periods]].max(axis=1)
+    names = {a.asset_id: a.name for a in project.assets}
+    types = {a.asset_id: a.asset_type for a in project.assets}
+    t = pd.crosstab(s.asset_id, s.triage).reindex(columns=order, fill_value=0)
+    t["worst_R"] = s.groupby("asset_id").worst_R.max().astype(int)
+    t = t.sort_values(order + ["worst_R"], ascending=False).reset_index()
+    t.insert(1, "name", t.asset_id.map(names))
+    t.insert(2, "type", t.asset_id.map(types))
+    return t
+
+
+def residual_matrix(project: Project, reg: pd.DataFrame) -> pd.DataFrame:
+    """Band counts before (worst) and after treatment (residual where assessed)."""
+    sc = Scoring(project.charter.scoring)
+    before = reg.worst_R.map(
+        lambda r: (
+            sc.band(None if pd.isna(r) else int(r)).label if not pd.isna(r) else ""
+        )
+    )
+    after = [rb if rb else b for rb, b in zip(reg.residual_band, before)]
+    return pd.DataFrame(
+        [
+            {
+                "band": b,
+                "before treatment": int((before == b).sum()),
+                "after treatment": int(sum(x == b for x in after)),
+            }
+            for b in reversed(sc.band_order())
+        ]
+    )
+
+
 RACI = [
     ("Project Sponsor / Asset Owner", "A", "I", "C", "I", "A"),
     ("PIEVC Lead / Facilitator", "R", "A", "R / A", "C", "R"),
@@ -443,13 +516,13 @@ def risk_report(project: Project, ws: pd.DataFrame) -> str:
             "",
             "### Triage by asset class",
             "",
-            md_table(PF.by_class(project, ws)),
+            md_table(by_class(project, ws)),
             "### Triage by hazard",
             "",
-            md_table(PF.by_hazard(project, ws)),
+            md_table(by_hazard(project, ws)),
             "### Assets ranked",
             "",
-            md_table(PF.asset_ranking(project, ws).head(25)),
+            md_table(asset_ranking(project, ws).head(25)),
         ]
         af = project.root / PF.ProjectFile.ARCHETYPES.value
         if af.exists():
@@ -621,7 +694,7 @@ def final_report(
     lim: pd.DataFrame,
     data_version: str,
 ) -> str:
-    from crc_sdk.pievc import cover_bands, residual_matrix
+    from crc_sdk.pievc import cover_bands
 
     ch = project.charter
     sc = Scoring(ch.scoring)

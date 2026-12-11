@@ -26,7 +26,6 @@ from crc_sdk.pievc import (
     init_actions,
     make_source,
     quantile,
-    residual_matrix,
     score_worksheet,
     sign_gate,
     write_profile,
@@ -35,7 +34,7 @@ from crc_sdk.pievc import (
 from crc_sdk.pievc._cli import main
 from crc_sdk.pievc._engineering import CAP_COLUMNS
 
-from ._render import render
+from ._render import render, reports
 from ._util import num, text
 from .test_assessment import _make, _ready_charter, _set
 from .test_pipeline import QS, WINDOWS
@@ -278,7 +277,7 @@ def test_actions_priority_residual_and_register(tmp_path: Path) -> None:
     assert r.at[R_RAIN, "response"] == "covered"
     assert "surcharge" in text(r.at[R_RAIN, "risk_statement"])
     assert (reg.response == "OPEN").sum() == 0
-    rm = residual_matrix(p, reg).set_index("band")
+    rm = reports.residual_matrix(p, reg).set_index("band")
     assert num(rm.at["Medium", "before treatment"]) == 3
     assert num(rm.at["Low", "after treatment"]) == 1
 

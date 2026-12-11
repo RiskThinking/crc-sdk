@@ -440,27 +440,6 @@ def init_actions(
     return len(new)
 
 
-def residual_matrix(project: Project, reg: pd.DataFrame) -> pd.DataFrame:
-    """Band counts before (worst) and after treatment (residual where assessed)."""
-    sc = Scoring(project.charter.scoring)
-    before = reg.worst_R.map(
-        lambda r: (
-            sc.band(None if pd.isna(r) else int(r)).label if not pd.isna(r) else ""
-        )
-    )
-    after = [rb if rb else b for rb, b in zip(reg.residual_band, before)]
-    return pd.DataFrame(
-        [
-            {
-                "band": b,
-                "before treatment": int((before == b).sum()),
-                "after treatment": int(sum(x == b for x in after)),
-            }
-            for b in reversed(sc.band_order())
-        ]
-    )
-
-
 __all__ = [
     "ACTIONS_FILE",
     "TREATMENTS",
@@ -472,5 +451,4 @@ __all__ = [
     "evaluate",
     "register",
     "init_actions",
-    "residual_matrix",
 ]

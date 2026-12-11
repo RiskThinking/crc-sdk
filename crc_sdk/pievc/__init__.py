@@ -17,7 +17,7 @@ gate reports, dashboards -- is built on this public API (see ``examples/pievc``)
 Private modules (``_name``) are implementation detail; import from ``crc_sdk.pievc``.
 """
 
-from ._actions import cover_bands, init_actions, residual_matrix
+from ._actions import cover_bands, init_actions
 from ._actions import evaluate as evaluate_actions
 from ._actions import risks as response_risks
 from ._elements import expand_elements, load_library
@@ -75,10 +75,7 @@ from ._models import (
 )
 from ._portfolio import apply as apply_archetypes
 from ._portfolio import (
-    asset_ranking,
     build_archetypes,
-    by_class,
-    by_hazard,
     load_overrides,
 )
 from ._profile import build_profile, profile_is_current, profile_meta, write_profile
@@ -136,12 +133,9 @@ __all__ = [
     "applicable_gates",
     "apply_archetypes",
     "assess_sufficiency",
-    "asset_ranking",
     "build_archetypes",
     "build_profile",
     "build_worksheet",
-    "by_class",
-    "by_hazard",
     "candidate_bands",
     "check_engineering",
     "check_gate",
@@ -165,7 +159,6 @@ __all__ = [
     "profile_is_current",
     "profile_meta",
     "quantile",
-    "residual_matrix",
     "response_risks",
     "score_worksheet",
     "sign_gate",

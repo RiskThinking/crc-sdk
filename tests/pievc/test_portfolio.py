@@ -19,7 +19,6 @@ from crc_sdk.pievc import (
     ProjectFile,
     Window,
     apply_archetypes,
-    asset_ranking,
     build_profile,
     init_project,
     load_overrides,
@@ -29,7 +28,7 @@ from crc_sdk.pievc._cli import main
 from crc_sdk.pievc._hazard import HazardSource
 from crc_sdk.pievc._project import h3_cell
 
-from ._render import render
+from ._render import render, reports
 from ._util import num, text
 from .test_assessment import _set
 from .test_pipeline import QS, WINDOWS, _edit
@@ -269,7 +268,7 @@ def test_dashboard_and_portfolio_report(root: Path, tmp_path: Path) -> None:
     render(root, gate="risk_matrix")
     rep = (p.out / "reports" / "03_risk_assessment.md").read_text(encoding="utf-8")
     assert "Portfolio view" in rep and "Triage by asset class" in rep
-    rank = asset_ranking(p, pd.read_parquet(p.worksheet_path))
+    rank = reports.asset_ranking(p, pd.read_parquet(p.worksheet_path))
     assert rank["asset_id"].iloc[0] == "WWTP03"  # wet cell, highest R
 
 

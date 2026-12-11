@@ -215,60 +215,6 @@ def overridden_rows(project: Project) -> set[str]:
 
 
 # --------------------------------------------------------------------------- summaries
-def by_class(project: Project, ws: pd.DataFrame) -> pd.DataFrame:
-    """Triage band counts per asset type (scored rows)."""
-    from ._scales import Scoring
-
-    order = Scoring(project.charter.scoring).band_order()
-    types = {a.asset_id: a.asset_type or "unspecified" for a in project.assets}
-    s = ws[ws.status == "scored"].assign(asset_type=ws.asset_id.map(types))
-    if s.empty:
-        return pd.DataFrame()
-    t = pd.crosstab(s.asset_type, s.triage).reindex(columns=order[::-1], fill_value=0)
-    t["assets"] = s.groupby("asset_type").asset_id.nunique()
-    return t.reset_index()
-
-
-def by_hazard(project: Project, ws: pd.DataFrame) -> pd.DataFrame:
-    from ._scales import Scoring
-
-    order = Scoring(project.charter.scoring).band_order()
-    s = ws[ws.status == "scored"]
-    if s.empty:
-        return pd.DataFrame()
-    t = pd.crosstab(s.hazard, s.triage).reindex(columns=order[::-1], fill_value=0)
-    t["assets affected"] = (
-        s[s.triage == order[-1]]
-        .groupby("hazard")
-        .asset_id.nunique()
-        .reindex(t.index)
-        .fillna(0)
-        .astype(int)
-    )
-    return t.reset_index()
-
-
-def asset_ranking(project: Project, ws: pd.DataFrame) -> pd.DataFrame:
-    """Assets ranked by number of rows in the top band, then the next, then worst R."""
-    from ._scales import Scoring
-
-    ch = project.charter
-    order = Scoring(ch.scoring).band_order()[::-1]
-    periods = ch.period_labels()
-    s = ws[ws.status == "scored"].copy()
-    if s.empty:
-        return pd.DataFrame()
-    s["worst_R"] = s[[f"R_{p}" for p in periods]].max(axis=1)
-    names = {a.asset_id: a.name for a in project.assets}
-    types = {a.asset_id: a.asset_type for a in project.assets}
-    t = pd.crosstab(s.asset_id, s.triage).reindex(columns=order, fill_value=0)
-    t["worst_R"] = s.groupby("asset_id").worst_R.max().astype(int)
-    t = t.sort_values(order + ["worst_R"], ascending=False).reset_index()
-    t.insert(1, "name", t.asset_id.map(names))
-    t.insert(2, "type", t.asset_id.map(types))
-    return t
-
-
 # --------------------------------------------------------------------------- assembly
 def assemble(
     project: Project, profile: pd.DataFrame, previous: pd.DataFrame | None
