@@ -86,16 +86,15 @@ def _uses_profile(gate: Gate | str) -> bool:
 
 def evidence(project: Project, gate: Gate | str) -> str:
     """Hash of every file the gate depends on. Gates that rest on the climate
-    profile also cover its metadata file and the hazard table it was built from."""
+    profile also cover the rest of its generation (metadata and hazard curves)
+    and the hazard table it was built from."""
     from ._profile import META_FILE, PROFILE_INPUTS, profile_inputs
 
     files = GATE_FILES[gate]
     if _uses_profile(gate):
-        files = (
-            files
-            + (f"outputs/{META_FILE}",)
-            + profile_inputs(project)[len(PROFILE_INPUTS) :]
-        )
+        extra: tuple[str, ...] = (f"outputs/{META_FILE}", CURVES_FILE)
+        extra += profile_inputs(project)[len(PROFILE_INPUTS) :]
+        files = files + tuple(f for f in extra if f not in files)
     return project.file_hash(files)
 
 

@@ -14,6 +14,7 @@ import pytest
 from crc_sdk.pievc import (
     Project,
     ProjectError,
+    ProjectFile,
     TableSource,
     build_profile,
     check_gate,
@@ -213,3 +214,17 @@ def test_removing_profile_metadata_stops_the_signed_chain(tmp_path: Path) -> Non
     errors = check_gate(p, "risk_matrix").errors
     assert any("data_sufficiency" in e and "stale" in e for e in errors)
     assert any("climate profile is missing, incomplete" in e for e in errors)
+
+
+def test_changed_curves_make_profile_gates_stale(tmp_path: Path) -> None:
+    p, _, _ = _setup(tmp_path)
+    for g in ("charter", "definition", "data_sufficiency", "risk_matrix"):
+        sign_gate(p, g, "x", override="test")
+    assert gate_state(p, "risk_matrix") == "signed"
+    curves = p.root / ProjectFile.HAZARD_CURVES.value
+    df = pd.read_parquet(curves)
+    df["value"] = df["value"] + 1
+    df.to_parquet(curves, index=False)
+    assert not profile_is_current(p)
+    assert gate_state(p, "data_sufficiency") == "stale"
+    assert gate_state(p, "risk_matrix") == "stale"
