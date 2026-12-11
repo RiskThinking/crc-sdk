@@ -15,10 +15,11 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import io
 import json
 import shutil
 from collections.abc import Hashable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from importlib.metadata import version
 from pathlib import Path
@@ -71,6 +72,11 @@ class Project:
     elements: list[Element]
     indicators: list[Indicator]
     exposure_matrix: pd.DataFrame  # index element_type, columns hazards, values bool
+    # Bytes of each input file as parsed by ``load``: results built from this
+    # Project are identified by these, not by whatever is on disk later.
+    _loaded: dict[str, bytes] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     # ------------------------------------------------------------------ paths
     @property
@@ -99,12 +105,12 @@ class Project:
         if missing:
             raise ProjectError(f"{root}: missing {missing} (run `pievc init`)")
         errors: list[str] = []
+        # Read every input once; parse and later hash those same bytes.
+        loaded = {f: (root / f).read_bytes() for f in INPUT_FILES}
 
-        charter = Charter(
-            **yaml.safe_load((root / "charter.yaml").read_text(encoding="utf-8"))
-        )
+        charter = Charter(**yaml.safe_load(loaded["charter.yaml"].decode("utf-8")))
 
-        adf = pd.read_csv(root / "assets.csv", dtype={"asset_id": str})
+        adf = pd.read_csv(io.BytesIO(loaded["assets.csv"]), dtype={"asset_id": str})
         assets: list[Asset] = []
         for i, rec in enumerate(adf.to_dict("records")):
             row = {
@@ -122,7 +128,8 @@ class Project:
         _dupes(errors, "assets.csv asset_id", [a.asset_id for a in assets])
 
         edf = pd.read_csv(
-            root / "elements.csv", dtype={"asset_id": str, "element_id": str}
+            io.BytesIO(loaded["elements.csv"]),
+            dtype={"asset_id": str, "element_id": str},
         )
         elements: list[Element] = []
         for i, rec in enumerate(edf.to_dict("records")):
@@ -147,9 +154,7 @@ class Project:
                     f"unknown asset {e.asset_id}"
                 )
 
-        raw = (
-            yaml.safe_load((root / "indicators.yaml").read_text(encoding="utf-8")) or {}
-        )
+        raw = yaml.safe_load(loaded["indicators.yaml"].decode("utf-8")) or {}
         indicators: list[Indicator] = []
         for i, r in enumerate(raw.get("indicators", [])):
             try:
@@ -158,7 +163,9 @@ class Project:
                 errors.append(f"indicators.yaml #{i + 1}: {err}")
         _dupes(errors, "indicator_id", [x.indicator_id for x in indicators])
 
-        mx = pd.read_csv(root / "exposure_matrix.csv").set_index("element_type")
+        mx = pd.read_csv(io.BytesIO(loaded["exposure_matrix.csv"])).set_index(
+            "element_type"
+        )
         mx = mx.apply(
             lambda c: (
                 c.astype(str).str.strip().str.upper().isin(["Y", "YES", "1", "TRUE"])
@@ -178,7 +185,9 @@ class Project:
                 )
         if errors:
             raise ProjectError("input validation failed:\n  " + "\n  ".join(errors))
-        return cls(root, charter, assets, elements, indicators, mx)
+        project = cls(root, charter, assets, elements, indicators, mx)
+        project._loaded = loaded
+        return project
 
     # ------------------------------------------------------------------ scope checks
     def scope_warnings(self) -> list[str]:
@@ -211,11 +220,22 @@ class Project:
 
     def file_hash(self, names: Sequence[str]) -> str:
         """Content hash of project-relative files (missing files hash as absent)."""
+        return self._hash(names, loaded=False)
+
+    def _loaded_hash(self, names: Sequence[str]) -> str:
+        """Like ``file_hash``, but for the input files this Project was loaded
+        from it hashes the bytes it parsed, so it identifies what was used."""
+        return self._hash(names, loaded=True)
+
+    def _hash(self, names: Sequence[str], loaded: bool) -> str:
         h = hashlib.sha256()
         for f in names:
             p = self.root / f
             h.update(f.encode())
-            h.update(p.read_bytes() if p.exists() else b"<absent>")
+            if loaded and f in self._loaded:
+                h.update(self._loaded[f])
+            else:
+                h.update(p.read_bytes() if p.exists() else b"<absent>")
         return h.hexdigest()[:16]
 
     def record(

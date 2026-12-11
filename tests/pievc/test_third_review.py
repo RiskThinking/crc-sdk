@@ -14,13 +14,16 @@ from crc_sdk.pievc import (
     Project,
     ProjectError,
     TableSource,
+    build_profile,
     check_gate,
+    make_source,
     profile_is_current,
     write_profile,
 )
 from crc_sdk.pievc._cli import main
 from crc_sdk.pievc._hazard import CachedSource
 
+from .test_m2 import _set
 from .test_m3 import _setup
 from .test_m4 import ARCH_RAIN, ARCHETYPES, ARCHETYPES_XLSX, _worksheet
 from .test_m4 import root as root  # noqa: F401  (portfolio project fixture)
@@ -158,3 +161,39 @@ def test_zst_table_without_zstandard_says_what_is_missing(
     monkeypatch.setattr(importlib.util, "find_spec", no_zstandard)
     with pytest.raises(ValueError, match="needs the 'zstandard' package"):
         TableSource(path)
+
+
+def test_profile_from_a_stale_project_is_not_published(tmp_path: Path) -> None:
+    p, _, _ = _setup(tmp_path)
+    assert profile_is_current(p)
+    before = p.profile_path.read_bytes()
+    loaded = Project.load(p.root)
+    _set(
+        p.root,
+        "indicators.yaml",
+        lambda d: d["indicators"][0].update(threshold=150),
+    )
+    prof, _ = build_profile(loaded, make_source(loaded.charter, loaded.root))
+    with pytest.raises(ProjectError, match="indicators.yaml changed since"):
+        write_profile(
+            loaded, prof, make_source(loaded.charter, loaded.root).data_version()
+        )
+    assert p.profile_path.read_bytes() == before
+    assert not profile_is_current(Project.load(p.root))
+
+    fresh = Project.load(p.root)
+    prof, _ = build_profile(fresh, make_source(fresh.charter, fresh.root))
+    write_profile(fresh, prof, make_source(fresh.charter, fresh.root).data_version())
+    assert profile_is_current(Project.load(p.root))
+
+
+def test_gate_compares_inventory_names(tmp_path: Path) -> None:
+    p, ws, _ = _setup(tmp_path, tier="hlsg")
+    assert _drift_errors(p) == []
+    elements = pd.read_csv(p.root / "elements.csv", dtype=str)
+    eid = str(ws.element_id.iloc[0])
+    elements.loc[elements.element_id == eid, "name"] = "North stormwater pump"
+    elements.to_csv(p.root / "elements.csv", index=False)
+    errors = _drift_errors(Project.load(p.root))
+    assert errors and "element_name" in errors[0]
+    assert "North stormwater pump" in errors[0]

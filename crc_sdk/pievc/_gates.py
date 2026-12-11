@@ -292,17 +292,13 @@ def worksheet_drift(
 ) -> str:
     """Describe how ``saved`` differs from ``rebuilt`` ("" when they agree).
 
-    Every column the rebuild derives from the inventory, exposure matrix and
-    climate profile is compared (probability, Likelihood and its sensitivity
-    included), as are the human inputs and the scores computed from them. A saved
+    Every column of the rebuild is compared: the inventory and indicator fields
+    (asset, element and indicator names and types), what is derived from the
+    exposure matrix and climate profile (probability, Likelihood and its
+    sensitivity), the human inputs and the scores computed from them. A saved
     worksheet missing any of these columns does not match.
     """
-    periods = project.charter.period_labels()
-    dims = project.charter.scoring.consequence_dimensions
-    cols = ["exposure_default", "exposure", "exposure_note", "rationale", "C"]
-    cols += ["triage", "triage_period", "status", "L_sensitivity"]
-    cols += [f"C_{d}" for d in dims]
-    cols += [f"{k}_{p}" for p in periods for k in ("P", "L", "R", "band")]
+    cols = [c for c in rebuilt.columns if c != "row_id"]
     parts = []
     absent = [c for c in ["row_id", *cols] if c in rebuilt and c not in saved]
     if absent:

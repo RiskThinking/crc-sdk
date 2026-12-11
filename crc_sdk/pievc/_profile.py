@@ -399,6 +399,19 @@ def check_source_version(project: Project, data_version: str) -> None:
         )
 
 
+def check_inputs_unchanged(project: Project) -> None:
+    """Raise if a profile input file changed since ``project`` was loaded."""
+    names = profile_inputs(project)
+    if project._loaded_hash(names) != project.file_hash(names):
+        changed = [
+            f for f in names if project._loaded_hash([f]) != project.file_hash([f])
+        ]
+        raise ProjectError(
+            f"{', '.join(changed)} changed since the project was loaded, so the "
+            "profile does not reflect the current inputs; run `pievc profile` again"
+        )
+
+
 def write_profile(
     project: Project,
     profile: pd.DataFrame,
@@ -415,6 +428,7 @@ def write_profile(
     refused if the table file no longer matches the snapshot it was built from.
     """
     check_source_version(project, data_version)
+    check_inputs_unchanged(project)
     out = {
         "profile": project.profile_path,
         "curves": project.root / CURVES_FILE,
@@ -433,14 +447,17 @@ def write_profile(
             )
             frame.to_parquet(staged["curves"], index=False)
         meta = {
-            "profile_inputs": project.file_hash(profile_inputs(project)),
+            # The inputs the profile was built from, as loaded into ``project``.
+            "profile_inputs": project._loaded_hash(profile_inputs(project)),
             "data_version": data_version,
             "profile_sha256": _sha256(staged["profile"]),
             "curves_sha256": _sha256(staged["curves"]) if curves is not None else "",
         }
         staged["meta"].write_text(json.dumps(meta, indent=1), encoding="utf-8")
-        # Checked again here: the input hash above was taken from the file now.
+        # Checked again here, just before publishing: the profile must come
+        # from the inputs and table that are on disk now.
         check_source_version(project, data_version)
+        check_inputs_unchanged(project)
         _publish(
             [
                 (out["curves"], staged["curves"] if curves is not None else None),
