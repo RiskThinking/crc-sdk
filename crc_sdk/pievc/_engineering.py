@@ -1,4 +1,4 @@
-"""Step 4: engineering analysis -- load vs capacity for the rows Step 3 sends on.
+"""Engineering analysis: load vs capacity for selected risk worksheet rows.
 
 Candidates are scored, exposed worksheet rows whose triage band is in
 ``charter.engineering.bands`` (default: the middle bands, PIEVC's "evaluate further"
@@ -85,7 +85,7 @@ def candidate_bands(project: Project) -> list[str]:
 def candidates(
     project: Project, ws: pd.DataFrame, profile: pd.DataFrame
 ) -> pd.DataFrame:
-    """Rows sent to Step 4, with the reason each was selected."""
+    """Rows selected for engineering analysis, with the reason for each."""
     sc = Scoring(project.charter.scoring)
     order = {b: i for i, b in enumerate(sc.band_order())}
     bands = candidate_bands(project)
@@ -186,8 +186,8 @@ def load_curves(project: Project) -> pd.DataFrame:
     f = project.root / CURVES_FILE
     if not f.exists():
         raise ProjectError(
-            f"no {CURVES_FILE}: re-run `pievc profile` (M3 stores the "
-            "hazard curves Step 4 needs)"
+            f"no {CURVES_FILE}: re-run `pievc profile` (it stores the "
+            "hazard curves this analysis needs)"
         )
     from ._profile import curves_are_current
 
@@ -222,8 +222,8 @@ def _judge(project: Project, vr: float | None, margin: float) -> str:
 def analyse(
     project: Project, ws: pd.DataFrame, profile: pd.DataFrame
 ) -> tuple[pd.DataFrame, list[str]]:
-    """One row per Step 4 candidate with load, VR / margin and effective return period
-    per period, the computed status and the final conclusion."""
+    """One row per engineering candidate with load, VR / margin and effective return
+    period per period, the computed status and the final conclusion."""
     periods = project.charter.period_labels()
     cand = candidates(project, ws, profile)
     caps = load_capacities(project)
@@ -348,7 +348,8 @@ def analyse(
         ]
         if unused:
             notes.append(
-                f"{len(unused)} capacity rows match no Step 4 candidate: {unused[:5]}"
+                f"{len(unused)} capacity rows match no engineering candidate: "
+                f"{unused[:5]}"
             )
     stray = sorted(set(review.index) - set(cand.row_id))
     if stray:
@@ -364,7 +365,7 @@ def check(project: Project, eng: pd.DataFrame) -> tuple[list[str], list[str]]:
     warnings: list[str] = []
     if eng.empty:
         warnings.append(
-            "no rows were sent to Step 4 (no candidates in bands "
+            "no rows were selected for engineering analysis (no candidates in bands "
             f"{candidate_bands(project)})"
         )
         return errors, warnings
@@ -372,7 +373,7 @@ def check(project: Project, eng: pd.DataFrame) -> tuple[list[str], list[str]]:
     if len(open_):
         kinds = open_.computed.value_counts().to_dict()
         errors.append(
-            f"{len(open_)} Step 4 candidates without a conclusion {kinds}: add "
+            f"{len(open_)} engineering candidates without a conclusion {kinds}: add "
             f"capacities or a conclusion in {REVIEW_FILE}"
         )
     for r in eng[eng.conclusion_source == "review"].to_dict("records"):

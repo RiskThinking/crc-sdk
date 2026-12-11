@@ -1,4 +1,4 @@
-"""Step 2a: expand asset-class element templates into elements.csv.
+"""Expand asset-class element templates into elements.csv.
 
 Templates live in ``templates/element_library.yaml`` (or a project-local
 ``element_library.yaml``). The row key is (asset_id, element_id); element ids repeat

@@ -72,7 +72,7 @@ PIEVC_0_7 = ScaleFamily(
             label="Medium",
             min=12,
             max=36,
-            action="Evaluate: Step 4 engineering analysis or planned adaptation",
+            action="Evaluate: engineering analysis or planned adaptation",
         ),
         RiskBand(label="High", min=37, max=49, action="Immediate risk treatment"),
     ),

@@ -71,7 +71,7 @@ class Gate(str, Enum):
 
     @property
     def heading(self) -> str:
-        """Phase number and deliverable, e.g. "Phase 0 — Assessment Charter"."""
+        """Deliverable title used in reports, e.g. "Phase 0 — Assessment Charter"."""
         return _GATE_TITLES[self.value]
 
 
@@ -111,7 +111,7 @@ class Disposition(str, Enum):
 
 
 class Conclusion(str, Enum):
-    """Step 4 conclusion on an element's capacity."""
+    """Engineering-analysis conclusion on an element's capacity."""
 
     VULNERABLE = "vulnerable"
     MARGINAL = "marginal"
@@ -120,7 +120,7 @@ class Conclusion(str, Enum):
 
 
 class Treatment(str, Enum):
-    """Step 5 risk treatment type."""
+    """Risk treatment type."""
 
     DESIGN_CHANGE = "design_change"
     RETROFIT = "retrofit"
@@ -133,7 +133,7 @@ class Treatment(str, Enum):
 
 
 class Timing(str, Enum):
-    """Step 5 implementation window."""
+    """Action implementation window."""
 
     IMMEDIATE = "immediate"
     SHORT = "short"

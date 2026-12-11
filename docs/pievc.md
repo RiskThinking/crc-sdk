@@ -125,5 +125,5 @@ rationale. `build_archetypes` and `apply_archetypes` do the same from Python.
   data limitation.
 - Temperatures arrive in Kelvin and are converted to °C.
 - Count indicators (days per year) give the annual probability of exceeding
-  the count. Step 4 marks them "VR not applicable", because they need targeted
+  the count. The engineering analysis marks them "VR not applicable", because they need targeted
   simulation or engineering judgement.

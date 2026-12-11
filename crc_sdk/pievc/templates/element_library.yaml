@@ -1,4 +1,4 @@
-# Step 2a element templates per asset_type. `pievc elements` expands these into
+# Element templates per asset_type. `pievc elements` expands these into
 # elements.csv for every asset that has none yet. Elements marked hlsg: true form the
 # reduced set used by the High Level Screening tier; tier full / portfolio take all.
 # element_type must be a row of exposure_matrix.csv. A project may override this file

@@ -1,10 +1,10 @@
 """A PIEVC project directory: load/validate inputs, scaffold new projects, run manifest.
 
 <project>/
-  charter.yaml            Phase 0/1 decisions (tier, horizons, scoring, hazard source)
-  assets.csv              Step 1 asset inventory (asset_id, name, lat, lon, type, ...)
-  elements.csv            Step 2a element breakdown (element_id, asset_id, type, ...)
-  indicators.yaml         Step 2b hazard indicators
+  charter.yaml            scope and method (tier, horizons, scoring, hazard source)
+  assets.csv              asset inventory (asset_id, name, lat, lon, type, ...)
+  elements.csv            element breakdown (element_id, asset_id, type, ...)
+  indicators.yaml         hazard indicators
   exposure_matrix.csv     element_type x hazard applicability (Y/N) for the pre-screen
   outputs/                generated: climate profile, worksheet (parquet + xlsx), ...
   cache/                  hazard pulls (safe to delete)
@@ -191,7 +191,7 @@ class Project:
 
     # ------------------------------------------------------------------ scope checks
     def scope_warnings(self) -> list[str]:
-        """Step 1 checks: horizons vs remaining service life, tier vs asset count."""
+        """Scope checks: horizons vs remaining service life, tier vs asset count."""
         w = []
         for a in self.assets:
             if a.service_life_end:

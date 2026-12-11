@@ -1,16 +1,16 @@
-"""Step 2 sufficiency check: findings, human dispositions, limitations register.
+"""Data sufficiency check: findings, human dispositions, limitations register.
 
 Each finding has a deterministic id so a human disposition recorded in
 ``sufficiency_decisions.csv`` (finding_id, disposition, owner, note) survives re-runs.
 
 Severity:
     blocker     scoring cannot proceed credibly (no data, wrong units, no elements)
-    limitation  scoring proceeds but the caveat must be logged and carried to Step 5
+    limitation  scoring proceeds but the caveat is logged in the limitations register
     info        context for reviewers
 
 Dispositions:
     acquire_data    supplemental data will be sourced (a blocker stays blocking)
-    log_limitation  proceed; carried to the Step 5 limitations register
+    log_limitation  proceed; carried to the limitations register
     accept          proceed; reviewed and judged immaterial
     resolved        the underlying issue has been fixed
 """
@@ -75,7 +75,7 @@ def assess(project: Project, profile: pd.DataFrame) -> list[Finding]:
                 )
             )
     missing_dt: dict[str, list[str]] = {}
-    capf = project.root / "capacities.csv"  # Step 4 quantitative capacities count too
+    capf = project.root / "capacities.csv"  # quantitative capacities count too
     with_cap = (
         set(map(tuple, pd.read_csv(capf, dtype=str)[["asset_id", "element_id"]].values))
         if capf.exists()
@@ -97,7 +97,7 @@ def assess(project: Project, profile: pd.DataFrame) -> list[Finding]:
                 f"{len(els)} physical elements without a recorded design threshold: "
                 f"{', '.join(els)}",
                 "record design criteria in elements.csv, or capacities in "
-                "capacities.csv (needed for Step 4 load-vs-capacity)",
+                "capacities.csv (needed for the load-vs-capacity analysis)",
             )
         )
 
@@ -250,7 +250,8 @@ def assess(project: Project, profile: pd.DataFrame) -> list[Finding]:
                 f"{s_iid}@{s_period}",
                 f"{len(g)} asset(s): Likelihood moves within {rng} under "
                 f"{'/'.join(kinds)} perturbation",
-                "workshop to confirm the score; consider Step 4 if Medium risk",
+                "workshop to confirm the score; consider engineering analysis if "
+                "Medium risk",
             )
         )
     sup = profile.dropna(subset=["likelihood"])
@@ -318,7 +319,7 @@ def findings_frame(findings: list[Finding]) -> pd.DataFrame:
 
 
 def limitations(findings: list[Finding]) -> pd.DataFrame:
-    """Step 5 carry-forward: limitations + blockers accepted as limitations."""
+    """Limitations register: limitations + blockers accepted as limitations."""
     keep = [
         x
         for x in findings

@@ -1,4 +1,4 @@
-"""Step 2b: the climate profile -- indicator probability and Likelihood per asset.
+"""The climate profile -- indicator probability and Likelihood per asset.
 
 For every (indicator, period) the hazard source's window is resolved (baseline =
 earliest window unless the source serves the exact baseline period), quantiles are
@@ -185,7 +185,8 @@ def build_profile(
     """Return (profile dataframe, run notes).
 
     If ``curves_out`` is a list, the per-asset quantile curves (canonical units) are
-    appended to it as frames -- Step 4 reads loads at design return periods from them.
+    appended to it as frames; the engineering analysis reads loads at design return
+    periods from them.
     """
     ch = project.charter
     scoring = Scoring(ch.scoring)
@@ -424,8 +425,9 @@ def write_profile(
     metadata last. The metadata records each file's checksum, so a run that fails
     part way leaves the previous generation current, or none, never a profile
     paired with another run's curves. ``curves=None`` removes the curves file, so
-    Step 4 never reads the curves of another profile. A table-sourced profile is
-    refused if the table file no longer matches the snapshot it was built from.
+    the engineering analysis never reads the curves of another profile. A
+    table-sourced profile is refused if the table file no longer matches the
+    snapshot it was built from.
     """
     check_source_version(project, data_version)
     check_inputs_unchanged(project)

@@ -1,4 +1,5 @@
-"""Regressions for point masses, Step 4 data gaps, cell dedupe and action drafts."""
+"""Edge cases: point-mass distributions, missing hazard curves, cell dedupe
+fallback and action drafting."""
 
 from __future__ import annotations
 
@@ -21,9 +22,9 @@ from crc_sdk.pievc import (
 )
 from crc_sdk.pievc._engineering import CAP_COLUMNS
 
-from .test_m2 import _set
-from .test_m3 import R_RAIN, _setup
-from .test_m4 import ASSETS
+from .test_assessment import _set
+from .test_engineering_and_actions import R_RAIN, _setup
+from .test_portfolio import ASSETS
 
 QS = [0.01, 0.1, 0.5, 0.9, 0.99]
 
@@ -65,7 +66,7 @@ def _capacity(p: Project) -> None:
     ).to_csv(p.root / ProjectFile.CAPACITIES.value, index=False)
 
 
-def test_missing_curves_leave_step4_open(tmp_path: Path) -> None:
+def test_missing_curves_leave_engineering_open(tmp_path: Path) -> None:
     p, ws, prof = _setup(tmp_path)
     _capacity(p)
     curves_path = p.root / ProjectFile.HAZARD_CURVES.value

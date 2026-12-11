@@ -1,4 +1,5 @@
-"""M3: Step 4 load vs capacity, Step 5 actions and register, engineering + handover."""
+"""Load-versus-capacity analysis, the action plan and risk register, and the
+engineering and handover gates."""
 
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ from crc_sdk.pievc._engineering import CAP_COLUMNS
 
 from ._render import render
 from ._util import num, text
-from .test_m2 import _make, _ready_charter, _set
+from .test_assessment import _make, _ready_charter, _set
 from .test_pipeline import QS, WINDOWS
 
 CAPACITIES = ProjectFile.CAPACITIES.value
@@ -117,7 +118,7 @@ def test_quantile_inverts_gumbel_including_tail() -> None:
         assert ("extrapolated" in flags) == (qt > max(QS))
 
 
-# ------------------------------------------------------------------------------- Step 4
+# -------------------------------------------------------------------------- engineering
 def test_triage_selects_candidates(tmp_path: Path) -> None:
     p, ws, prof = _setup(tmp_path)
     assert (p.root / ProjectFile.HAZARD_CURVES.value).exists()
@@ -217,7 +218,7 @@ def test_hlsg_has_no_engineering_gate(tmp_path: Path) -> None:
     assert any("previous gate 'risk_matrix'" in e for e in r.errors)
 
 
-# ------------------------------------------------------------------------------- Step 5
+# ------------------------------------------------------------------------------ actions
 def _fill_actions(p: Project, edits: Mapping[str, Mapping[str, Cell]]) -> None:
     f = p.root / ACTIONS
     df = pd.read_csv(f, dtype=str).fillna("")
@@ -315,7 +316,7 @@ def test_adequate_engineering_exempts_response_and_bad_actions_rejected(
 
 
 # -------------------------------------------------------------------------- CLI + gates
-def test_cli_m3_end_to_end_and_handover_staleness(
+def test_cli_end_to_end_and_handover_staleness(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     p, ws, prof = _setup(tmp_path)

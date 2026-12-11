@@ -1,4 +1,5 @@
-"""M4: portfolio tier: per-cell dedupe, archetype scoring, overrides, dashboard."""
+"""Portfolio tier: per-cell hazard dedupe, archetype scoring, asset overrides and
+the dashboard."""
 
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ from crc_sdk.pievc._project import h3_cell
 
 from ._render import render
 from ._util import num, text
-from .test_m2 import _set
+from .test_assessment import _set
 from .test_pipeline import QS, WINDOWS, _edit
 
 ARCHETYPES = ProjectFile.ARCHETYPES.value

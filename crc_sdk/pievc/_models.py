@@ -119,10 +119,11 @@ class SufficiencySpec(BaseModel):
 
 
 class EngineeringSpec(BaseModel):
-    """Step 4: which Step 3 rows get load-vs-capacity analysis; how VR is judged."""
+    """Which worksheet rows get load-vs-capacity analysis; how VR is judged."""
 
-    # Triage bands sent to Step 4. None = the middle bands (pievc_0_7: Medium;
-    # iso_1_5: Medium and High) -- PIEVC's "evaluate further" zone.
+    # Triage bands selected for engineering analysis. None = the middle bands
+    # (pievc_0_7: Medium; iso_1_5: Medium and High) -- PIEVC's "evaluate further"
+    # zone.
     bands: list[str] | None = None
     # Also send rows whose band would rise within the Likelihood sensitivity range.
     include_uncertain: bool = True
@@ -133,17 +134,18 @@ class EngineeringSpec(BaseModel):
 
 
 class ActionSpec(BaseModel):
-    """Step 5: action prioritisation and which risks must have a response."""
+    """Action prioritisation and which risks must have a response."""
 
     # Bands whose rows need at least one action (accept / monitor count). None = every
-    # band above the lowest. Rows Step 4 concluded "adequate" are exempt.
+    # band above the lowest. Rows the engineering analysis concluded "adequate" are
+    # exempt.
     cover_bands: list[str] | None = None
     # Divisor in the priority score: risk reduction x urgency / cost weight.
     cost_weights: dict[str, float] = {"low": 1.0, "medium": 2.0, "high": 3.0}
 
 
 class Charter(BaseModel):
-    """Phase 0 / Step 1 decisions: tier, scope, horizons, scoring, tolerances."""
+    """Assessment scope and method: tier, horizons, scoring, tolerances."""
 
     name: str
     owner: str = ""
@@ -159,8 +161,7 @@ class Charter(BaseModel):
     engineering: EngineeringSpec = EngineeringSpec()
     actions: ActionSpec = ActionSpec()
     team: list[dict[str, str | None]] = Field(default_factory=list)
-    # Phase 0: why this tier; and the planned schedule (phase -> weeks) for the work
-    # plan.
+    # Why this tier, and the planned schedule (gate -> weeks) for the work plan.
     tier_rationale: str = ""
     mandate: str = ""  # funding / regulatory driver (e.g. Climate Lens)
     schedule_weeks: dict[str, float] = Field(default_factory=dict)
@@ -205,19 +206,21 @@ class Asset(BaseModel):
 
 
 class Element(BaseModel):
-    """Step 2a: a discrete physical / operational / management element of an asset."""
+    """A discrete physical / operational / management element of an asset."""
 
     element_id: str
     asset_id: str
     name: str
     category: ElementCategory = ElementCategory.PHYSICAL
     element_type: str  # key into the exposure applicability matrix
-    design_threshold: str = ""  # free text in M1; quantitative in M3 (Step 4)
+    design_threshold: str = (
+        ""  # free text; quantitative capacities go in capacities.csv
+    )
     failure_modes: str = ""
 
 
 class Indicator(BaseModel):
-    """Step 2b: a measurable hazard indicator, e.g. rx1day > 100 mm."""
+    """A measurable hazard indicator, e.g. rx1day > 100 mm."""
 
     indicator_id: str
     name: str

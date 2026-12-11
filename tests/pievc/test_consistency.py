@@ -1,5 +1,6 @@
-"""Regressions for the second review: gate drift, hazard identity, staged profile
-writes, per-risk residuals, the table source index and invalid workbook imports."""
+"""Consistency between saved outputs and their inputs: worksheet drift at the
+risk gate, hazard identity, staged profile writes, per-risk residuals, the table
+source index and invalid workbook imports."""
 
 from __future__ import annotations
 
@@ -31,10 +32,10 @@ from crc_sdk.pievc import (
 from crc_sdk.pievc._cli import main
 from crc_sdk.pievc._portfolio import OVERRIDES_FILE
 
-from .test_m3 import R_DAYS, R_HEAT, R_RAIN, _setup
-from .test_m4 import _worksheet
-from .test_m4 import root as root  # noqa: F401  (portfolio project fixture)
+from .test_engineering_and_actions import R_DAYS, R_HEAT, R_RAIN, _setup
 from .test_pipeline import RID, _edit
+from .test_portfolio import _worksheet
+from .test_portfolio import root as root  # noqa: F401  (portfolio project fixture)
 
 
 def _drift_errors(p: Project) -> list[str]:

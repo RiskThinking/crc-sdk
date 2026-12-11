@@ -1,17 +1,17 @@
 """`pievc` command line (``python -m crc_sdk.pievc``).
 
     init <dir> --name "..." [--tier hlsg|full|portfolio]  scaffold from templates
-    check <dir>                           validate inputs + Step 1 scope checks
-    elements <dir>                        Step 2a: expand element templates
-    profile <dir> [--no-cache]            Step 2b climate profile + sufficiency
+    check <dir>                           validate inputs + scope checks
+    elements <dir>                        expand element templates into elements.csv
+    profile <dir> [--no-cache]            climate profile + data sufficiency
     sufficiency <dir> [--init-decisions]  re-assess sufficiency (after decisions)
-    worksheet <dir> [--force]             Step 3 matrix (keeps human inputs) + xlsx
+    worksheet <dir> [--force]             risk worksheet (keeps human inputs) + xlsx
     import <dir> <xlsx> [--session S --participants "a;b"] [--dry-run]
     triage <dir>                          rescore, validate, triage summary
     gate <dir>                            gate status
     gate <dir> sign <gate> --by NAME [--role R] [--note N] [--override REASON]
-    engineer <dir> [--init-review]        Step 4 load vs capacity (VR)
-    actions <dir> [--init]                Step 5 action plan, residual risk, register
+    engineer <dir> [--init-review]        load vs capacity (VR)
+    actions <dir> [--init]                action plan, residual risk, register
 
 The engine writes data (parquet / csv / xlsx) and gate records only. Reports and
 dashboards are presentation built on the public API -- see examples/pievc/.
@@ -304,7 +304,10 @@ def _engineering(p: Project) -> tuple[pd.DataFrame, list[str]]:
 def cmd_engineer(a: argparse.Namespace) -> int:
     p = Project.load(a.dir)
     if p.charter.tier == "hlsg":
-        print("NOTE Step 4 is not part of the HLSG tier; running for information only")
+        print(
+            "NOTE engineering analysis is not part of the HLSG tier; "
+            "running for information only"
+        )
     eng, notes = _engineering(p)
     if a.init_review:
         n = E.write_review_template(p, eng)

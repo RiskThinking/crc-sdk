@@ -5,14 +5,14 @@ data (parquet, csv, the workshop xlsx) and gate records, never reports. Presenta
 gate reports, dashboards -- is built on this public API (see ``examples/pievc``).
 
     Project.load(dir)                    validated inputs + scope checks
-    build_profile / write_profile        Step 2b: hazard -> P(indicator) -> Likelihood
-    assess_sufficiency                   Step 2b: data sufficiency findings
-    build_worksheet / score_worksheet    Step 3: element x indicator, R = L x C, triage
-    export_workbook / import_workbook    Step 3: workshop round-trip
-    build_archetypes / apply_archetypes  Large Portfolio: score once per archetype
-    analyse_engineering                  Step 4: load vs capacity, VR, effective RP
-    evaluate_actions                     Step 5: residual risk, priority, risk register
-    gate_state / check_gate / sign_gate  phase gates with staleness tracking
+    build_profile / write_profile        hazard -> P(indicator) -> Likelihood
+    assess_sufficiency                   data sufficiency findings
+    build_worksheet / score_worksheet    element x indicator, R = L x C, triage
+    export_workbook / import_workbook    worksheet round-trip through an xlsx workbook
+    build_archetypes / apply_archetypes  portfolio tier: score once per archetype
+    analyse_engineering                  load vs capacity, VR, effective return period
+    evaluate_actions                     residual risk, priority, risk register
+    gate_state / check_gate / sign_gate  sign-off gates with staleness tracking
 
 Private modules (``_name``) are implementation detail; import from ``crc_sdk.pievc``.
 """

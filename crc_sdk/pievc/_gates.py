@@ -1,11 +1,13 @@
-"""PIEVC phase gates: readiness checks, sign-off, and staleness.
+"""Sign-off gates: readiness checks, sign-off records and staleness.
 
-    0 charter           Signed Charter
-    1 definition        Approved Scope & Boundary Memo
-    2 data_sufficiency  Data Sufficiency Sign-Off
-    3 risk_matrix       Validated Risk Matrix
-    4 engineering       Engineering Analysis Memo        (not part of the HLSG tier)
-    5 handover          Final Report & Action Plan
+Gates, in order, and what each signs off:
+
+    charter           the assessment charter
+    definition        scope and boundary
+    data_sufficiency  climate profile and data sufficiency findings
+    risk_matrix       the validated risk worksheet
+    engineering       load-vs-capacity analysis    (not part of the HLSG tier)
+    handover          final report and action plan
 
 A sign-off records an evidence hash of every file the gate depends on. If any of them
 changes afterwards the gate reads ``stale`` -- the matrix is a living asset, and a
@@ -30,6 +32,7 @@ from ._project import Project, ProjectError
 from ._sufficiency import DECISIONS_FILE, assess
 from ._worksheet import validate
 
+PROFILE_FILE = "outputs/climate_profile.parquet"
 GATES: tuple[Gate, ...] = tuple(Gate)
 GATE_TITLES: dict[str, str] = {g.value: g.heading for g in Gate}
 GATE_FILES = {
@@ -42,7 +45,7 @@ GATE_FILES = {
         "indicators.yaml",
         "exposure_matrix.csv",
         DECISIONS_FILE,
-        "outputs/climate_profile.parquet",
+        PROFILE_FILE,
     ),
     "risk_matrix": (
         "charter.yaml",
@@ -51,7 +54,7 @@ GATE_FILES = {
         "indicators.yaml",
         "exposure_matrix.csv",
         DECISIONS_FILE,
-        "outputs/climate_profile.parquet",
+        PROFILE_FILE,
         "outputs/worksheet.parquet",
         ProjectFile.ARCHETYPES.value,
         ProjectFile.ASSET_OVERRIDES.value,
@@ -77,15 +80,34 @@ class Readiness:
         return not self.errors
 
 
+def _uses_profile(gate: Gate | str) -> bool:
+    return PROFILE_FILE in GATE_FILES[gate]
+
+
 def evidence(project: Project, gate: Gate | str) -> str:
     """Hash of every file the gate depends on. Gates that rest on the climate
-    profile also cover the hazard table it was built from."""
-    from ._profile import PROFILE_INPUTS, profile_inputs
+    profile also cover its metadata file and the hazard table it was built from."""
+    from ._profile import META_FILE, PROFILE_INPUTS, profile_inputs
 
     files = GATE_FILES[gate]
-    if "outputs/climate_profile.parquet" in files:
-        files = files + profile_inputs(project)[len(PROFILE_INPUTS) :]
+    if _uses_profile(gate):
+        files = (
+            files
+            + (f"outputs/{META_FILE}",)
+            + profile_inputs(project)[len(PROFILE_INPUTS) :]
+        )
     return project.file_hash(files)
+
+
+def _profile_error(project: Project) -> str | None:
+    from ._profile import profile_is_current
+
+    if profile_is_current(project):
+        return None
+    return (
+        "climate profile is missing, incomplete or built from older inputs: "
+        "run `pievc profile`"
+    )
 
 
 _SignOff = dict[str, str | list[str]]
@@ -108,7 +130,7 @@ def latest_signoff(
 
 
 def applicable(project: Project) -> tuple[Gate, ...]:
-    """Gates that apply to the project's tier (HLSG has no Step 4)."""
+    """Gates that apply to the project's tier (HLSG has no engineering gate)."""
     return tuple(
         g for g in GATES if not (g == "engineering" and project.charter.tier == "hlsg")
     )
@@ -179,13 +201,9 @@ def check(project: Project, gate: Gate | str) -> Readiness:
             r.warnings.append("no exclusions recorded (state what is out of scope)")
     elif gate == "data_sufficiency":
         _prev_signed(project, gate, r)
-        from ._profile import profile_is_current
-
-        if not profile_is_current(project):
-            r.errors.append(
-                "climate profile missing or built from older inputs: run "
-                "`pievc profile`"
-            )
+        err = _profile_error(project)
+        if err:
+            r.errors.append(err)
             return r
         prof = pd.read_parquet(project.profile_path)
         undecided = []
@@ -205,6 +223,10 @@ def check(project: Project, gate: Gate | str) -> Readiness:
             )
     elif gate == "risk_matrix":
         _prev_signed(project, gate, r)
+        err = _profile_error(project)
+        if err:
+            r.errors.append(err)
+            return r
         if not project.worksheet_path.exists():
             r.errors.append("no worksheet: run `pievc worksheet`")
             return r
@@ -237,6 +259,10 @@ def check(project: Project, gate: Gate | str) -> Readiness:
             )
     elif gate in ("engineering", "handover"):
         _prev_signed(project, gate, r)
+        err = _profile_error(project)
+        if err:
+            r.errors.append(err)
+            return r
         from . import _actions as A
         from . import _engineering as E
         from ._worksheet import score
@@ -260,7 +286,7 @@ def check(project: Project, gate: Gate | str) -> Readiness:
                 open_ = int((eng.conclusion == "").sum())
                 if open_:
                     r.warnings.append(
-                        f"{open_} Step 4 candidates have no conclusion; they "
+                        f"{open_} engineering candidates have no conclusion; they "
                         "are treated as needing a response"
                     )
             if not (project.root / A.ACTIONS_FILE).exists():

@@ -1,4 +1,5 @@
-"""M2: element library, likelihood sensitivity, sufficiency findings, gates, reports."""
+"""Element library, likelihood sensitivity, data-sufficiency findings, gates and
+reports."""
 
 from __future__ import annotations
 
@@ -52,7 +53,7 @@ def _set(root: Path, fname: str, fn: Callable[[YamlDoc], object]) -> None:
 
 
 def _make(tmp_path: Path, tier: str = "hlsg", ring_values: float | None = None) -> Path:
-    root = init_project(tmp_path / "proj", "M2 test", tier=tier)
+    root = init_project(tmp_path / "proj", "Assessment test", tier=tier)
     _set(
         root,
         "indicators.yaml",
@@ -364,7 +365,7 @@ def test_reports_render(tmp_path: Path) -> None:
     render(root, docx=True)
     rep = root / "outputs" / "reports"
     texts = {f.stem: f.read_text(encoding="utf-8") for f in rep.glob("*.md")}
-    # hlsg: no engineering memo (Step 4 n/a); the final report renders
+    # hlsg: no engineering memo (gate not applicable); the final report renders
     assert set(texts) == {
         "00_charter",
         "01_boundary_memo",

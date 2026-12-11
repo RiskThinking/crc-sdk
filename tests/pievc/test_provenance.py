@@ -1,5 +1,6 @@
-"""Regressions for the third review: table snapshots, profile-derived worksheet
-columns at the risk gate, and exposure carry-over in archetype rebuilds."""
+"""Provenance: table snapshots, loaded project inputs, profile-derived and
+inventory worksheet columns at the risk gate, and exposure carry-over in
+archetype rebuilds."""
 
 from __future__ import annotations
 
@@ -16,18 +17,20 @@ from crc_sdk.pievc import (
     TableSource,
     build_profile,
     check_gate,
+    gate_state,
     make_source,
     profile_is_current,
+    sign_gate,
     write_profile,
 )
 from crc_sdk.pievc._cli import main
 from crc_sdk.pievc._hazard import CachedSource
 
-from .test_m2 import _set
-from .test_m3 import _setup
-from .test_m4 import ARCH_RAIN, ARCHETYPES, ARCHETYPES_XLSX, _worksheet
-from .test_m4 import root as root  # noqa: F401  (portfolio project fixture)
+from .test_assessment import _set
+from .test_engineering_and_actions import _setup
 from .test_pipeline import _edit
+from .test_portfolio import ARCH_RAIN, ARCHETYPES, ARCHETYPES_XLSX, _worksheet
+from .test_portfolio import root as root  # noqa: F401  (portfolio project fixture)
 
 
 def _drift_errors(p: Project) -> list[str]:
@@ -197,3 +200,16 @@ def test_gate_compares_inventory_names(tmp_path: Path) -> None:
     errors = _drift_errors(Project.load(p.root))
     assert errors and "element_name" in errors[0]
     assert "North stormwater pump" in errors[0]
+
+
+def test_removing_profile_metadata_stops_the_signed_chain(tmp_path: Path) -> None:
+    p, _, _ = _setup(tmp_path)
+    for g in ("charter", "definition", "data_sufficiency"):
+        sign_gate(p, g, "x", override="test")
+    assert gate_state(p, "data_sufficiency") == "signed"
+    (p.out / "climate_profile.meta.json").unlink()
+    assert not profile_is_current(p)
+    assert gate_state(p, "data_sufficiency") == "stale"
+    errors = check_gate(p, "risk_matrix").errors
+    assert any("data_sufficiency" in e and "stale" in e for e in errors)
+    assert any("climate profile is missing, incomplete" in e for e in errors)

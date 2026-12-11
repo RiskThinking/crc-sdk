@@ -1,4 +1,4 @@
-# Step 2b hazard indicators. variable = CRC Open variable id; units are canonical units
+# Hazard indicators. variable = CRC Open variable id; units are canonical units
 # after conversion (temperatures in degC; CRC Open serves Kelvin and is converted).
 # operator > / >= -> annual probability of exceeding; < / <= -> of falling below.
 indicators:

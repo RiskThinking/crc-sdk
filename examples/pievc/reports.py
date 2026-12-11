@@ -109,7 +109,7 @@ def signoff_block(project: Project, gate: str) -> list[str]:
     return lines + [""]
 
 
-# ------------------------------------------------------------------------------ phase 0
+# ------------------------------------------------------------------------------ charter
 def charter_report(project: Project) -> str:
     ch = project.charter
     sc = Scoring(ch.scoring)
@@ -177,7 +177,7 @@ def charter_report(project: Project) -> str:
     return "\n".join(L + signoff_block(project, "charter"))
 
 
-# ------------------------------------------------------------------------------ phase 1
+# --------------------------------------------------------------------------- definition
 def definition_report(project: Project) -> str:
     ch = project.charter
     L = _header(project, "definition")
@@ -216,7 +216,7 @@ def definition_report(project: Project) -> str:
     L += [f"- {x}" for x in ch.exclusions] or ["- _none recorded_"]
     L += [
         "",
-        "## Element inventory (Step 2a preview)",
+        "## Element inventory (preview)",
         "",
         f"{len(edf)} elements across "
         f"{edf.asset_id.nunique() if len(edf) else 0} assets; "
@@ -236,7 +236,7 @@ def definition_report(project: Project) -> str:
     return "\n".join(L + signoff_block(project, "definition"))
 
 
-# ------------------------------------------------------------------------------ phase 2
+# --------------------------------------------------------------------- data sufficiency
 def sufficiency_report(
     project: Project,
     profile: pd.DataFrame,
@@ -338,7 +338,7 @@ def sufficiency_report(
                 ),
             ]
     L += [
-        "## Limitations register (carried to Step 5)",
+        "## Limitations register (carried to the final report)",
         "",
         md_table(
             limitations(findings)[["finding_id", "message", "disposition", "note"]]
@@ -351,7 +351,7 @@ def sufficiency_report(
     return "\n".join(L + signoff_block(project, "data_sufficiency"))
 
 
-# ------------------------------------------------------------------------------ phase 3
+# ----------------------------------------------------------------------- risk worksheet
 def lc_matrix(project: Project, ws: pd.DataFrame, period: str) -> pd.DataFrame:
     sc = Scoring(project.charter.scoring)
     s = ws[ws.status == "scored"]
@@ -479,7 +479,7 @@ def risk_report(project: Project, ws: pd.DataFrame) -> str:
     return "\n".join(L + signoff_block(project, "risk_matrix"))
 
 
-# ------------------------------------------------------------------------------ phase 4
+# -------------------------------------------------------------------------- engineering
 def _fmt(v, nd=2):
     return "" if v is None or pd.isna(v) else f"{v:.{nd}f}"
 
@@ -501,14 +501,15 @@ def engineering_report(project: Project, eng: pd.DataFrame, notes: list[str]) ->
     L = _header(project, "engineering")
     if ch.tier == "hlsg":
         L += [
-            "> Step 4 is not part of the High Level Screening tier; this memo is "
-            "informational and has no gate.",
+            "> Engineering analysis is not part of the High Level Screening tier; "
+            "this memo is informational and has no gate.",
             "",
         ]
     L += [
         "## Method",
         "",
-        f"Rows sent to Step 4: triage band in {candidate_bands(project)}"
+        "Rows selected for engineering analysis: triage band in "
+        f"{candidate_bands(project)}"
         + (
             " or rising into one within the Likelihood sensitivity range"
             if ch.engineering.include_uncertain
@@ -532,7 +533,7 @@ def engineering_report(project: Project, eng: pd.DataFrame, notes: list[str]) ->
         "",
     ]
     if eng.empty:
-        L += ["_No rows were sent to Step 4._", ""]
+        L += ["_No rows were selected for engineering analysis._", ""]
         return "\n".join(L + signoff_block(project, "engineering"))
     L += [
         "## Summary",
@@ -610,7 +611,7 @@ def engineering_report(project: Project, eng: pd.DataFrame, notes: list[str]) ->
     return "\n".join(L + signoff_block(project, "engineering"))
 
 
-# ------------------------------------------------------------------------------ phase 5
+# ----------------------------------------------------------------------------- handover
 def final_report(
     project: Project,
     ws: pd.DataFrame,
@@ -646,7 +647,7 @@ def final_report(
         f"{ch.baseline.period[1]} (source `{data_version}`), horizons "
         f"{', '.join(map(str, ch.horizons))}; decision horizon {dh}.",
         f"- {len(need)} risks require a response (bands {cover_bands(project)}"
-        + (", less those Step 4 found adequate" if len(eng) else "")
+        + (", less those the engineering analysis found adequate" if len(eng) else "")
         + "); "
         f"{int((reg.response == 'OPEN').sum()) if len(reg) else 0} still open.",
         f"- {len(ranked[ranked.status != 'rejected']) if len(ranked) else 0} "
@@ -685,7 +686,7 @@ def final_report(
     ]
     if len(eng):
         L += [
-            "## Engineering analysis (Step 4)",
+            "## Engineering analysis",
             "",
             md_table(
                 eng[["row_id", "method", "computed", "conclusion", "vulnerable_from"]]
@@ -737,7 +738,7 @@ def final_report(
     L += [
         "## Limitations register",
         "",
-        "Data sufficiency findings carried forward from Phase 2.",
+        "Data sufficiency findings carried forward from the climate profile.",
         "",
         md_table(
             lim[["finding_id", "message", "disposition", "note"]]

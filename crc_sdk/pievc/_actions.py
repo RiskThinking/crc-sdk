@@ -1,4 +1,4 @@
-"""Step 5: action tracker, residual risk, prioritisation and the risk-register export.
+"""Action tracker, residual risk, prioritisation and the risk-register export.
 
 ``actions.csv`` (human-authored, one row per action):
 
@@ -22,7 +22,7 @@ in a response band at the baseline, 2 if it gets there by the decision horizon, 
 
 Every row in a response band (charter.actions.cover_bands; default every band above the
 lowest) needs at least one non-rejected action -- ``accept`` and ``monitoring`` count --
-unless Step 4 concluded the element's capacity is adequate.
+unless the engineering analysis concluded the element's capacity is adequate.
 """
 
 from __future__ import annotations
@@ -74,8 +74,8 @@ def cover_bands(project: Project) -> list[str]:
 def risks(
     project: Project, ws: pd.DataFrame, eng: pd.DataFrame | None = None
 ) -> pd.DataFrame:
-    """Scored rows with worst Risk, urgency, Step 4 conclusion and whether a response is
-    required."""
+    """Scored rows with worst Risk, urgency, engineering conclusion and whether a
+    response is required."""
     ch = project.charter
     periods = ch.period_labels()
     cover = set(cover_bands(project))

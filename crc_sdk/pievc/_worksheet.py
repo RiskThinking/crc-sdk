@@ -1,4 +1,4 @@
-"""Step 3: the PIEVC Risk Assessment Worksheet.
+"""The PIEVC risk assessment worksheet.
 
 One row per interaction (asset element x hazard indicator). Columns split into:
 

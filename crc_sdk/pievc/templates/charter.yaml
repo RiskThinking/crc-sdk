@@ -1,4 +1,4 @@
-# PIEVC Assessment Charter (Phase 0 / Step 1). Validated by crc_pievc.models.Charter.
+# PIEVC assessment charter: scope and method. Validated by crc_sdk.pievc.Charter.
 name: Example HLSG screening
 owner: Asset owner organisation
 description: High Level Screening of a single facility.
@@ -26,12 +26,12 @@ sufficiency:
   temporal_neighbours: null   # re-score with adjacent windows; null = on unless tier hlsg
   spatial_ring: false         # re-score at the 6 neighbouring H3 cells (slower)
   band_margin: 0.25           # flag scores whose band changes under P x (1 +/- margin)
-engineering:                  # Step 4 (tiers full / portfolio)
-  bands: null                 # triage bands sent to Step 4; null = middle bands (Medium)
+engineering:                  # load-vs-capacity analysis (tiers full / portfolio)
+  bands: null                 # triage bands analysed; null = middle bands (Medium)
   include_uncertain: true     # also rows whose band rises within the L sensitivity range
   marginal_vr: 0.9            # VR in [0.9, 1] = marginal
   marginal_delta: 1.0         # temperatures: margin within 1 degC of capacity = marginal
-actions:                      # Step 5
+actions:                      # action prioritisation
   cover_bands: null           # bands needing an action; null = every band above the lowest
   cost_weights: {low: 1, medium: 2, high: 3}   # priority = reduction x urgency / weight
 # schedule_weeks:             # optional planned weeks per phase for the work plan

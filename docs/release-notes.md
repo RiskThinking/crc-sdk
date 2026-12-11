@@ -2,29 +2,6 @@
 
 [Docs index](README.md)
 
-## Unreleased
-
-- A new optional module, `crc_sdk.pievc`, runs PIEVC infrastructure climate
-  risk assessments on CRC hazard data. Install it with `crc-sdk[pievc]`. The
-  root interface, artifact formats and the framework requirement are
-  unchanged. [PIEVC guide](pievc.md)
-- Covers the High Level Screening, full and Large Portfolio tiers through
-  every phase:
-  - the climate profile: annual indicator probability and Likelihood, with
-    band-edge, time and space sensitivity;
-  - data sufficiency findings with recorded dispositions;
-  - the element × indicator worksheet with a workshop workbook round-trip;
-  - Step 4 load against capacity (VR and effective return period);
-  - Step 5 actions, residual risk and a risk register;
-  - phase gates whose sign-offs turn stale when their inputs change.
-- `python -m crc_sdk.pievc` provides the same steps on the command line.
-- The `pievc` extra adds pandas, pydantic, PyYAML and openpyxl.
-- Optional modules are declared in their own interface contract, which
-  `tools/api_contracts/check.py` validates and checks at runtime like the root
-  contract.
-- [`examples/pievc`](../examples/pievc) renders gate reports and a portfolio
-  dashboard from the public interface.
-
 ## 1.2.0
 
 Faster ingestion and fitting of large quantile tables, fewer rows lost when a
