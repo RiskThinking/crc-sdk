@@ -10,6 +10,7 @@ never values or labels of one release.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 import pytest
@@ -53,19 +54,28 @@ def runtime() -> Runtime:
     return Runtime(cache=Cache.ephemeral())
 
 
-def assert_terms(identities: Any) -> None:
-    """Every resource is identified, and the data read records its terms.
+# Discovery resources that the publisher serves without terms of their own: the
+# CMIP6 catalogue and its dataset rows, NEX bucket listings, and NEX series
+# inventories. Any other resource is data and must carry its terms.
+DISCOVERY = re.compile(
+    r"^https://cmip6-pds\.s3\.us-west-2\.amazonaws\.com/pangeo-cmip6\.csv(#|$)"
+    r"|^https://nex-gddp-cmip6\.s3\.us-west-2\.amazonaws\.com/"
+    r"(\?list-type=2&|NEX-GDDP-CMIP6/.*/$)"
+)
 
-    Catalogue rows, listings and series references may have no terms of their
-    own; the data files must carry licence, attribution and retrieval time.
-    """
+
+def assert_terms(identities: Any) -> None:
+    """Every resource is identified, and every data resource records its terms."""
     resources = [r for identity in identities for r in identity.resources]
     assert resources, "no source resource was recorded"
     for resource in resources:
         assert resource.uri and resource.sha256, resource
-    assert any(
-        r.license and r.attribution and r.retrieved_at is not None for r in resources
-    ), "no resource records licence, attribution and retrieval time"
+    data = [r for r in resources if not DISCOVERY.search(r.uri)]
+    assert data, "no data resource was recorded"
+    for resource in data:
+        assert resource.license, f"no licence: {resource.uri}"
+        assert resource.attribution, f"no attribution: {resource.uri}"
+        assert resource.retrieved_at is not None, f"no retrieval time: {resource.uri}"
 
 
 def assert_sourced(result: Any) -> None:

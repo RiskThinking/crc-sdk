@@ -782,8 +782,17 @@ def test_nex_real_native_netcdf_view_and_pinned_replay(
     release = result.metadata.source.release
     assert release is not None
     assert any("#crc-variable=" in r.uri for r in result.metadata.source.resources)
-    windows = [r for r in result.metadata.source.resources if "#crc-variable=" in r.uri]
-    assert windows and all(r.license == "CC-BY-SA-4.0" for r in windows)
+    files = [
+        r
+        for identity in result.report.source_identities
+        for r in identity.resources
+        if "#crc-variable=" in r.uri or "#crc-header=" in r.uri
+    ]
+    assert {r.uri.split("#")[1].split("=")[0] for r in files} == {
+        "crc-variable",
+        "crc-header",
+    }
+    assert all(r.license == "CC-BY-SA-4.0" and r.attribution for r in files)
     raw = recipe.observations()
     native = raw.read(runtime=Runtime(cache=Cache.reuse(cache), batch_rows=31))
     assert native.table.num_rows == 730

@@ -84,8 +84,9 @@ The `Live sources` workflow runs `tests/test_live_sources.py` nightly, and on
 pull requests that change those checks or the workflow. It
 discovers each public source's current publication and reads a very small
 selection with an ephemeral cache. It checks that rows decode, that values are
-present, and that every resource records its licence, attribution, checksum
-and retrieval time. A failed source is checked once more after a pause. A
+present, and that every data resource records its licence, attribution,
+checksum and retrieval time. Only discovery resources (the CMIP6 catalogue, NEX
+bucket listings and series inventories) may lack terms of their own. A failed source is checked once more after a pause. A
 failing scheduled run opens or updates the issue "Live source checks are
 failing", and the next passing one closes it. Run the checks locally or on a
 branch:
