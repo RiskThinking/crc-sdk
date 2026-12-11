@@ -87,7 +87,7 @@ selection with an ephemeral cache. It checks that rows decode, that values are
 present, and that every data resource records its licence, attribution,
 checksum and retrieval time. Only discovery resources (the CMIP6 catalogue, NEX
 bucket listings and series inventories) may lack terms of their own. CHIRPS
-is checked only in local runs, because its host refuses GitHub-hosted runners. A failed source is checked once more after a pause. A
+is checked only in local runs, because its host often refuses GitHub-hosted runners. A failed source is checked once more after a pause. A
 failing scheduled run opens or updates the issue "Live source checks are
 failing", and the next passing one closes it. Run the checks locally or on a
 branch:

@@ -228,11 +228,11 @@ def test_eccc_idf() -> None:
     assert_sourced(source.select(series=series[0]).read(runtime=run))
 
 
-# data.chc.ucsb.edu refuses or times out GitHub-hosted runners while it serves
-# other clients, so CHIRPS is checked only outside GitHub Actions.
+# data.chc.ucsb.edu often refuses or times out GitHub-hosted runners while it
+# serves other clients, so CHIRPS is checked only outside GitHub Actions.
 @pytest.mark.skipif(
     os.environ.get("GITHUB_ACTIONS") == "true",
-    reason="the CHIRPS host refuses GitHub-hosted runners",
+    reason="the CHIRPS host often refuses GitHub-hosted runners",
 )
 def test_chirps() -> None:
     recipe = CHIRPS().select(
