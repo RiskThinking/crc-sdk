@@ -19,16 +19,16 @@ not computed. Examples are Consequence scores with their rationale, capacities,
 treatments and sign-offs. Report and dashboard examples built on this interface
 live in [`examples/pievc`](../examples/pievc).
 
-## Phases and what the module does
+## Stages and what the module does
 
-| Phase | Engine | People | Gate |
+| Stage | Engine | People | Gate |
 | --- | --- | --- | --- |
-| 0 Mobilization | `init_project`, `Charter` validation | Tier, tolerances, team | `Gate.CHARTER` |
-| 1 Definition | Assets to H3 r5, scope checks | Assets, boundaries | `Gate.DEFINITION` |
-| 2 Data | Elements (`expand_elements`), climate profile (`build_profile`), sufficiency findings (`assess_sufficiency`) | Indicators, finding dispositions | `Gate.DATA_SUFFICIENCY` |
-| 3 Risk | Worksheet, Exposure pre-screen, R = L × C, triage (`build_worksheet`, `score_worksheet`), workshop round-trip (`export_workbook`, `import_workbook`) | Consequence and rationale | `Gate.RISK_MATRIX` |
-| 4 Engineering | Load at the design return period, VR or margin, effective return period (`analyse_engineering`) | Capacities, judgement | `Gate.ENGINEERING` (not in HLSG) |
-| 5 Handover | Residual risk, priority, risk register (`evaluate_actions`) | Treatments, owners | `Gate.HANDOVER` |
+| Charter | `init_project`, `Charter` validation | Tier, tolerances, team | `Gate.CHARTER` |
+| Definition | Assets to H3 r5, scope checks | Assets, boundaries | `Gate.DEFINITION` |
+| Data | Elements (`expand_elements`), climate profile (`build_profile`), sufficiency findings (`assess_sufficiency`) | Indicators, finding dispositions | `Gate.DATA_SUFFICIENCY` |
+| Risk | Worksheet, Exposure pre-screen, R = L × C, triage (`build_worksheet`, `score_worksheet`), workshop round-trip (`export_workbook`, `import_workbook`) | Consequence and rationale | `Gate.RISK_MATRIX` |
+| Engineering | Load at the design return period, VR or margin, effective return period (`analyse_engineering`) | Capacities, judgement | `Gate.ENGINEERING` (not in HLSG) |
+| Handover | Residual risk, priority, risk register (`evaluate_actions`) | Treatments, owners | `Gate.HANDOVER` |
 
 A sign-off stores a hash of every file its gate depends on, so a later edit
 turns the gate `GateState.STALE`.
@@ -106,7 +106,7 @@ python -m crc_sdk.pievc worksheet my_site
 python -m crc_sdk.pievc gate my_site
 ```
 
-The commands cover every phase: `init`, `check`, `elements`, `profile`,
+The commands cover every stage: `init`, `check`, `elements`, `profile`,
 `sufficiency`, `worksheet`, `import`, `triage`, `engineer`, `actions` and
 `gate`.
 
@@ -124,6 +124,14 @@ rationale. `build_archetypes` and `apply_archetypes` do the same from Python.
   therefore realised by the earliest window, and this proxy is logged as a
   data limitation.
 - Temperatures arrive in Kelvin and are converted to °C.
+- Indicator thresholds may be stated in any compatible unit (for example `cm`
+  or `in` for rainfall, `degF` for temperature, `km/h` for wind) and are
+  converted to the variable's canonical unit before scoring. `Project.load`
+  rejects units that cannot be converted.
+- A quantile table may carry a `units` column; its values are converted to the
+  canonical unit. Without one, values are taken to be in canonical units
+  (mm, °C, m/s, m, days), except that temperatures above 150 are read as
+  Kelvin. Identifier columns (`asset_id`, `h3_r5`) are read as exact text.
 - Count indicators (days per year) give the annual probability of exceeding
-  the count. The engineering analysis marks them "VR not applicable", because they need targeted
-  simulation or engineering judgement.
+  the count. The engineering analysis marks them "VR not applicable", because
+  they need targeted simulation or engineering judgement.

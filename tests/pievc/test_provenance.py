@@ -178,7 +178,7 @@ def test_profile_from_a_stale_project_is_not_published(tmp_path: Path) -> None:
         lambda d: d["indicators"][0].update(threshold=150),
     )
     prof, _ = build_profile(loaded, make_source(loaded.charter, loaded.root))
-    with pytest.raises(ProjectError, match="indicators.yaml changed since"):
+    with pytest.raises(ProjectError, match="indicators.yaml changed on disk"):
         write_profile(
             loaded, prof, make_source(loaded.charter, loaded.root).data_version()
         )

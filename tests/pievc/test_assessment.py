@@ -208,22 +208,25 @@ def test_units_and_coverage_blockers_and_dispositions(tmp_path: Path) -> None:
     )
     p, prof = _profile(root)
     f = {x.finding_id: x for x in assess(p, prof)}
-    assert f["units:heat_f"].blocking
+    # degF converts to the canonical degC, so it is noted, not blocking
+    assert f["units:heat_f"].severity == "info"
+    assert not f["units:heat_f"].blocking
+    assert "scored as 35 degC" in f["units:heat_f"].message
     assert f["coverage:WWTP01/wind_x"].blocking  # not in the synthetic table
     assert f["baseline:project"].severity == "limitation"
     assert f["hazard_coverage:wildfire"].severity == "info"
 
     assert main(["sufficiency", str(root), "--init-decisions"]) == 0
     dec = pd.read_csv(root / "sufficiency_decisions.csv", dtype=str).fillna("")
-    dec.loc[dec.finding_id == "coverage:WWTP01/wind_x", ["disposition", "note"]] = [
-        "log_limitation",
-        "no wind data at site",
-    ]
-    dec.loc[dec.finding_id == "units:heat_f", "disposition"] = "acquire_data"
+    wind = dec.finding_id == "coverage:WWTP01/wind_x"
+    dec.loc[wind, "disposition"] = "acquire_data"
+    dec.to_csv(root / "sufficiency_decisions.csv", index=False)
+    f = {x.finding_id: x for x in assess(p, prof)}
+    assert f["coverage:WWTP01/wind_x"].blocking  # acquire_data keeps blocking
+    dec.loc[wind, ["disposition", "note"]] = ["log_limitation", "no wind data at site"]
     dec.to_csv(root / "sufficiency_decisions.csv", index=False)
     f = {x.finding_id: x for x in assess(p, prof)}
     assert not f["coverage:WWTP01/wind_x"].blocking
-    assert f["units:heat_f"].blocking  # acquire_data keeps blocking
     lim = limitations(list(f.values()))
     assert "coverage:WWTP01/wind_x" in set(lim.finding_id)
 

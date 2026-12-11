@@ -24,7 +24,7 @@ import pandas as pd
 
 from ._enums import Disposition, ProjectFile, Severity
 from ._project import Project
-from ._variables import info
+from ._variables import canonical_threshold, info
 
 SEVERITIES = tuple(x.value for x in Severity)
 DISPOSITIONS = tuple(x.value for x in Disposition)
@@ -105,16 +105,29 @@ def assess(project: Project, profile: pd.DataFrame) -> list[Finding]:
     for ind in project.indicators:
         vi = info(ind.variable)
         if vi.units and ind.units != vi.units:
-            out.append(
-                _f(
-                    "units",
-                    "blocker",
-                    ind.indicator_id,
-                    f"threshold given in {ind.units!r} but {ind.variable} is scored in "
-                    f"{vi.units!r}",
-                    "restate the threshold in canonical units",
+            try:
+                t = canonical_threshold(ind.variable, ind.threshold, ind.units)
+                out.append(
+                    _f(
+                        "units",
+                        "info",
+                        ind.indicator_id,
+                        f"threshold {ind.threshold:g} {ind.units} scored as "
+                        f"{t:g} {vi.units}",
+                        "none: converted automatically",
+                    )
                 )
-            )
+            except ValueError as err:
+                out.append(
+                    _f(
+                        "units",
+                        "blocker",
+                        ind.indicator_id,
+                        f"threshold given in {ind.units!r} but {ind.variable} is "
+                        f"scored in {vi.units!r} ({err})",
+                        "state the threshold in compatible units",
+                    )
+                )
         if not vi.units:
             out.append(
                 _f(

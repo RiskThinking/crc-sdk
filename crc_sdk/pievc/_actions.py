@@ -99,12 +99,17 @@ def risks(
         return 2 if dh is not None and int(p) <= int(dh) else 1
 
     s["urgency"] = s.emerges.map(urgency) if len(s) else pd.Series(dtype=int)
+    # Engineering conclusions waive a response only where the engineering
+    # analysis is part of the tier and so has its own sign-off; for HLSG it is
+    # informational and never waives one.
+    if ch.tier == "hlsg":
+        eng = None
     concl = (
         eng.set_index("row_id")["conclusion"]
         if eng is not None and len(eng)
         else pd.Series(dtype=str)
     )
-    s["engineering"] = s.row_id.map(concl).fillna("")
+    s["engineering"] = [str(concl.get(r, "") or "") for r in s.row_id]
     s["needs_response"] = s.triage.isin(cover) & (s.engineering != "adequate")
     return s
 

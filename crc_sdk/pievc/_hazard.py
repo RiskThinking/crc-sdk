@@ -34,6 +34,8 @@ from .._declarations import Period
 from .._evaluation_spatial import SpatialMatch
 from .._inspection import Bounds
 from ._models import Asset, Charter
+from ._project import read_csv_ids
+from ._variables import info, unit_conversion
 
 
 @dataclass(frozen=True)
@@ -213,9 +215,34 @@ _COMPRESSION: dict[str, _Compression] = {
 }
 
 
+def _to_canonical_units(df: pd.DataFrame, path: Path) -> pd.DataFrame:
+    """Convert ``value`` from each row's ``units`` to its variable's canonical
+    units. Raises ValueError for units that cannot be converted."""
+    df = df.copy()
+    df["value"] = df["value"].astype(float)
+    units = df["units"].astype("string").str.strip().fillna("").astype(str)
+    for variable, u in sorted(set(zip(df["variable"].astype(str), units))):
+        target = info(variable).units
+        if not u or not target:
+            continue
+        try:
+            scale, offset = unit_conversion(u, target)
+        except ValueError as err:
+            raise ValueError(f"{path}: variable {variable!r}: {err}") from err
+        rows = (df["variable"].astype(str) == variable) & (units == u)
+        df.loc[rows, "value"] = df.loc[rows, "value"] * scale + offset
+    return df
+
+
 class TableSource:
     """Quantiles from a file with columns: variable, scenario, window_start,
-    window_end, (asset_id | h3_r5), q, value[, support_id]."""
+    window_end, (asset_id | h3_r5), q, value[, support_id][, units].
+
+    ``units`` states the units of ``value`` per row; values are converted to the
+    variable's canonical units (e.g. cm -> mm, degF -> degC). Rows without units
+    are taken to be in canonical units already, except that temperatures above
+    150 are read as Kelvin.
+    """
 
     name: str = "table"
 
@@ -236,7 +263,7 @@ class TableSource:
         df = (
             pd.read_parquet(io.BytesIO(raw))
             if self.path.suffix == ".parquet"
-            else pd.read_csv(io.BytesIO(raw), compression=compression)
+            else read_csv_ids(raw, ["asset_id", "h3_r5", "support_id"], compression)
         )
         need = {"variable", "scenario", "window_start", "window_end", "q", "value"}
         miss = need - set(df.columns)
@@ -245,6 +272,8 @@ class TableSource:
                 f"{self.path}: missing columns {sorted(miss) or ''} "
                 "(+ one of asset_id / h3_r5)"
             )
+        if "units" in df.columns:
+            df = _to_canonical_units(df, self.path)
         self.df = df
         self._slices: dict[
             tuple[str, str, Window],
@@ -346,20 +375,23 @@ class CachedSource:
         window: Window,
         qs: Sequence[float],
     ) -> pd.DataFrame:
+        # Every input a source may consume, exactly: each asset's full record
+        # (id, coordinates, H3 cell, ...) and the quantile levels unrounded.
         key = json.dumps(
             {
                 "v": self.data_version(),
                 "var": variable,
                 "sc": scenario,
-                "w": str(window),
-                "qs": [round(q, 6) for q in qs],
-                "pts": sorted(
-                    (a.asset_id, round(a.lat, 6), round(a.lon, 6)) for a in assets
+                "w": [window.start, window.end],
+                "qs": [repr(float(q)) for q in qs],
+                "assets": sorted(
+                    json.dumps(a.model_dump(mode="json"), sort_keys=True)
+                    for a in assets
                 ),
             },
             sort_keys=True,
         )
-        digest = hashlib.sha1(key.encode()).hexdigest()[:16]
+        digest = hashlib.sha256(key.encode()).hexdigest()[:32]
         f = self.cache_dir / f"{variable}_{window}_{digest}.parquet"
         if f.exists():
             return pd.read_parquet(f)

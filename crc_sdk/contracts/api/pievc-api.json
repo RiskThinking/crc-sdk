@@ -1086,6 +1086,25 @@
         "returns": "Self"
       },
       "methods": {
+        "check_snapshot": {
+          "parameters": [
+            {
+              "name": "names",
+              "kind": "positional_or_keyword",
+              "annotation": "Sequence[str]",
+              "default": {
+                "tuple": [
+                  "charter.yaml",
+                  "assets.csv",
+                  "elements.csv",
+                  "indicators.yaml",
+                  "exposure_matrix.csv"
+                ]
+              }
+            }
+          ],
+          "returns": "None"
+        },
         "file_hash": {
           "parameters": [
             {

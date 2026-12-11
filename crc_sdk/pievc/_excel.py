@@ -234,9 +234,16 @@ def export_xlsx(
     readme["A1"].font = Font(bold=True, size=14)
 
     snap = wb.create_sheet("_export")
-    snap.append(["row_id", "human_json"])
+    snap.append(["row_id", "human_json", "context_json"])
+    ctx = _context(project, ws)
     for r in ws.to_dict("records"):
-        snap.append([r["row_id"], json.dumps({c: _norm(r[c]) for c in hcols})])
+        snap.append(
+            [
+                r["row_id"],
+                json.dumps({c: _norm(r[c]) for c in hcols}),
+                json.dumps(ctx[r["row_id"]], sort_keys=True),
+            ]
+        )
     snap.sheet_state = "hidden"
     wb.active = wb.sheetnames.index(SHEET)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -259,6 +266,41 @@ def _table_sheet(wb: Workbook, title: str, df: pd.DataFrame) -> None:
             ]
         )
     sh.freeze_panes = "A2"
+
+
+def _context(project: Project, ws: pd.DataFrame) -> dict[str, dict[str, str]]:
+    """Per row, what a workshop judgment is made against: the inventory and
+    indicator, the exposure pre-screen, probability and Likelihood per period
+    and the scoring scheme. An edit made against one context must not be
+    applied to another."""
+    periods = project.charter.period_labels()
+    cols = [
+        "asset_id",
+        "asset_name",
+        "element_id",
+        "element_name",
+        "element_category",
+        "element_type",
+        "indicator_id",
+        "indicator",
+        "hazard",
+        "exposure_default",
+        "L_sensitivity",
+    ]
+    cols += [f"{k}_{p}" for p in periods for k in ("P", "L")]
+    scoring = json.dumps(
+        {
+            "scoring": project.charter.scoring.model_dump(mode="json"),
+            "periods": periods,
+        },
+        sort_keys=True,
+    )
+    out: dict[str, dict[str, str]] = {}
+    for r in ws.to_dict("records"):
+        c = {k: _norm(r[k]) for k in cols if k in r}
+        c["scoring"] = scoring
+        out[str(r["row_id"])] = c
+    return out
 
 
 # --------------------------------------------------------------------------- import
@@ -295,9 +337,18 @@ def import_xlsx(project: Project, path: Path, canonical: pd.DataFrame) -> Import
         [dict(zip(header, r)) for r in rows[1:] if any(v is not None for v in r)]
     )
     snapshot: dict[str, dict[str, str]] = {}
+    exported: dict[str, dict[str, str]] = {}
     if "_export" in wb.sheetnames:
-        for rid, js in list(wb["_export"].iter_rows(values_only=True))[1:]:
+        snap_rows = list(wb["_export"].iter_rows(values_only=True))
+        if len(snap_rows[0]) < 3 or snap_rows[0][2] != "context_json":
+            res.structural.append(
+                "workbook snapshot has no assessment context; export it again "
+                "with `pievc worksheet`"
+            )
+            return res
+        for rid, js, cjs in (r[:3] for r in snap_rows[1:]):
             snapshot[str(rid)] = json.loads(str(js))
+            exported[str(rid)] = json.loads(str(cjs))
     else:
         res.structural.append(
             "workbook has no _export snapshot; cannot detect conflicts "
@@ -325,13 +376,24 @@ def import_xlsx(project: Project, path: Path, canonical: pd.DataFrame) -> Import
     merged = canon.copy()
     for c in hcols:
         merged[c] = merged[c].astype(object)
+    current = _context(project, canonical)
     for r in book.to_dict("records"):
         rid = r["row_id"]
         snap = snapshot.get(rid, {})
+        then, now = exported.get(rid, {}), current.get(rid, {})
+        moved = sorted(k for k in set(then) | set(now) if then.get(k) != now.get(k))
         for c in hcols:
             new, base, cur = _norm(r.get(c)), snap.get(c, ""), _norm(canon.at[rid, c])
             if new == base or new == cur:
                 continue  # untouched in workshop, or already equal
+            if moved:
+                k = moved[0]
+                res.conflicts.append(
+                    f"{rid} {c}: edited against an older assessment context "
+                    f"({k} was {then.get(k, '')!r}, now {now.get(k, '')!r}); "
+                    "re-export the workbook and review this row"
+                )
+                continue
             if cur != base:
                 res.conflicts.append(
                     f"{rid} {c}: workbook={new!r} canonical={cur!r} "

@@ -30,6 +30,7 @@ Judgment, and any override of the computed status, goes in ``engineering_review.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Hashable
 from typing import Any
 
@@ -146,14 +147,18 @@ def load_capacities(project: Project) -> pd.DataFrame:
         if (r["asset_id"], r["element_id"]) not in els:
             errors.append(f"{where}: unknown element {r['asset_id']}/{r['element_id']}")
         try:
-            float(r["capacity"])
-        except ValueError:
-            errors.append(f"{where}: capacity {r['capacity']!r} is not a number")
-        try:
-            if float(r["design_return_period"]) <= 1:
+            if not math.isfinite(float(r["capacity"])):
                 raise ValueError
         except ValueError:
-            errors.append(f"{where}: design_return_period must be a number > 1 (years)")
+            errors.append(f"{where}: capacity {r['capacity']!r} is not a finite number")
+        try:
+            rp = float(r["design_return_period"])
+            if not math.isfinite(rp) or rp <= 1:
+                raise ValueError
+        except ValueError:
+            errors.append(
+                f"{where}: design_return_period must be a finite number > 1 (years)"
+            )
     if errors:
         raise ProjectError("capacities invalid:\n  " + "\n  ".join(errors))
     df["capacity"] = df.capacity.astype(float)

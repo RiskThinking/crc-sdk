@@ -175,7 +175,7 @@ def test_capacity_validation(tmp_path: Path) -> None:
     with pytest.raises(ProjectError) as ex:
         analyse_engineering(p, ws, prof)
     msg = str(ex.value)
-    assert "unknown element" in msg and "not a number" in msg and "> 1" in msg
+    assert "unknown element" in msg and "not a finite number" in msg and "> 1" in msg
 
 
 def test_engineering_gate_needs_conclusions_and_downgrade_notes(tmp_path: Path) -> None:

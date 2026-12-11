@@ -271,11 +271,14 @@ def check(project: Project, gate: Gate | str) -> Readiness:
             return r
         ws = score(project, pd.read_parquet(project.worksheet_path))
         prof = pd.read_parquet(project.profile_path)
-        try:
-            eng, notes = E.analyse(project, ws, prof)
-        except ProjectError as e:
-            r.errors.append(str(e))
-            return r
+        if "engineering" in applicable(project):
+            try:
+                eng, notes = E.analyse(project, ws, prof)
+            except ProjectError as e:
+                r.errors.append(str(e))
+                return r
+        else:  # HLSG: no engineering analysis feeds the handover
+            eng, notes = pd.DataFrame(columns=["row_id", "conclusion"]), []
         if gate == "engineering":
             errs, warns = E.check(project, eng)
             r.errors += errs
@@ -367,6 +370,9 @@ def sign(
     if gate not in applicable(project):
         tier = project.charter.tier.value
         raise ProjectError(f"gate {Gate(gate).value!r} does not apply to tier {tier}")
+    # The readiness check runs on the loaded Project and the evidence hashes the
+    # files on disk; both must be the same snapshot.
+    project.check_snapshot()
     r = check(project, gate)
     if not r.ready and not override.strip():
         raise ProjectError(
@@ -382,6 +388,7 @@ def sign(
         "note": note,
         "evidence": evidence(project, gate),
     }
+    project.check_snapshot()  # nothing changed while the check ran
     if not r.ready:
         entry["override"] = override
         entry["open_errors"] = r.errors

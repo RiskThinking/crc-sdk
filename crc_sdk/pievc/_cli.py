@@ -359,7 +359,8 @@ def cmd_engineer(a: argparse.Namespace) -> int:
 def cmd_actions(a: argparse.Namespace) -> int:
     p = Project.load(a.dir)
     ws = score(p, _load_ws(p))
-    eng, _ = E.analyse(p, ws, _load_profile(p))
+    # HLSG has no engineering gate, so its actions do not depend on the analysis.
+    eng = None if p.charter.tier == "hlsg" else E.analyse(p, ws, _load_profile(p))[0]
     if a.init:
         n = A.init_actions(p, ws, eng)
         print(

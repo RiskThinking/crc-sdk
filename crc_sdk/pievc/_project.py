@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from importlib import resources
 from importlib.metadata import version
 from pathlib import Path
+from typing import Literal
 
 import h3  # type: ignore[import-untyped]
 import pandas as pd
@@ -31,6 +32,7 @@ from pydantic import ValidationError
 
 from ._enums import Tier
 from ._models import Asset, Charter, Element, Indicator
+from ._variables import canonical_threshold
 
 ManifestValue = str | int | float | bool | None
 
@@ -64,6 +66,37 @@ class ProjectError(ValueError):
         super().__init__(message)
 
 
+# pandas' default missing-value markers, applied to every column except IDs.
+_NA_MARKERS = [
+    "", "#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NaN", "-nan",
+    "1.#IND", "1.#QNAN", "<NA>", "N/A", "NA", "NULL", "NaN", "None", "n/a",
+    "nan", "null",
+]  # fmt: skip
+
+
+def read_csv_ids(
+    data: bytes,
+    id_columns: Sequence[str],
+    compression: Literal["gzip", "bz2", "zip", "xz", "zstd", "tar"] | None = None,
+) -> pd.DataFrame:
+    """Read CSV bytes keeping ``id_columns`` as exact text.
+
+    IDs such as ``001`` or ``NA`` are kept as written (no numeric parsing, no
+    missing-value markers other than an empty cell); other columns parse as
+    usual.
+    """
+    header = pd.read_csv(io.BytesIO(data), nrows=0, compression=compression)
+    ids = [c for c in id_columns if c in header.columns]
+    na = {c: ([""] if c in ids else _NA_MARKERS) for c in header.columns}
+    return pd.read_csv(
+        io.BytesIO(data),
+        compression=compression,
+        dtype={c: str for c in ids},
+        keep_default_na=False,
+        na_values=na,
+    )
+
+
 @dataclass
 class Project:
     root: Path
@@ -75,6 +108,10 @@ class Project:
     # Bytes of each input file as parsed by ``load``: results built from this
     # Project are identified by these, not by whatever is on disk later.
     _loaded: dict[str, bytes] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    # Fingerprint of each parsed input as loaded, to detect in-memory changes.
+    _parsed: dict[str, str] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
 
@@ -110,7 +147,7 @@ class Project:
 
         charter = Charter(**yaml.safe_load(loaded["charter.yaml"].decode("utf-8")))
 
-        adf = pd.read_csv(io.BytesIO(loaded["assets.csv"]), dtype={"asset_id": str})
+        adf = read_csv_ids(loaded["assets.csv"], ["asset_id", "h3_r5"])
         assets: list[Asset] = []
         for i, rec in enumerate(adf.to_dict("records")):
             row = {
@@ -127,10 +164,7 @@ class Project:
             assets.append(a)
         _dupes(errors, "assets.csv asset_id", [a.asset_id for a in assets])
 
-        edf = pd.read_csv(
-            io.BytesIO(loaded["elements.csv"]),
-            dtype={"asset_id": str, "element_id": str},
-        )
+        edf = read_csv_ids(loaded["elements.csv"], ["asset_id", "element_id"])
         elements: list[Element] = []
         for i, rec in enumerate(edf.to_dict("records")):
             row = {
@@ -162,6 +196,15 @@ class Project:
             except ValidationError as err:
                 errors.append(f"indicators.yaml #{i + 1}: {err}")
         _dupes(errors, "indicator_id", [x.indicator_id for x in indicators])
+        for ind in indicators:
+            try:
+                canonical_threshold(ind.variable, ind.threshold, ind.units)
+            except ValueError as err:
+                errors.append(
+                    f"indicator {ind.indicator_id}: threshold units {ind.units!r} "
+                    f"do not fit variable {ind.variable!r} ({err}); state the "
+                    "threshold in compatible units"
+                )
 
         mx = pd.read_csv(io.BytesIO(loaded["exposure_matrix.csv"])).set_index(
             "element_type"
@@ -187,7 +230,56 @@ class Project:
             raise ProjectError("input validation failed:\n  " + "\n  ".join(errors))
         project = cls(root, charter, assets, elements, indicators, mx)
         project._loaded = loaded
+        project._parsed = project._fingerprints()
         return project
+
+    def _fingerprints(self) -> dict[str, str]:
+        """Hash of each input as parsed into this object, per input file."""
+
+        def h(obj: object) -> str:
+            text = json.dumps(obj, sort_keys=True, default=str)
+            return hashlib.sha256(text.encode()).hexdigest()
+
+        return {
+            "charter.yaml": h(self.charter.model_dump(mode="json")),
+            "assets.csv": h([a.model_dump(mode="json") for a in self.assets]),
+            "elements.csv": h([e.model_dump(mode="json") for e in self.elements]),
+            "indicators.yaml": h([i.model_dump(mode="json") for i in self.indicators]),
+            "exposure_matrix.csv": h(self.exposure_matrix.to_csv()),
+        }
+
+    def check_snapshot(self, names: Sequence[str] = INPUT_FILES) -> None:
+        """Raise ProjectError if any of the input files ``names`` changed on disk,
+        or was changed in memory, since this Project was loaded.
+
+        Results that are signed or published from this object must describe both
+        what it holds and what is on disk; reload the project after edits.
+        A Project not created by ``load`` has no snapshot and is not checked.
+        """
+        if not self._loaded:
+            return
+        now = self._fingerprints()
+        memory = [f for f in names if f in now and now[f] != self._parsed.get(f)]
+        disk = [
+            f
+            for f in names
+            if f in self._loaded
+            and (
+                not (self.root / f).exists()
+                or (self.root / f).read_bytes() != self._loaded[f]
+            )
+        ]
+        parts = []
+        if disk:
+            parts.append(f"{', '.join(disk)} changed on disk")
+        if memory:
+            parts.append(f"{', '.join(memory)} changed in memory")
+        if parts:
+            raise ProjectError(
+                "; ".join(parts)
+                + " since the project was loaded: reload it (Project.load) and "
+                "run again"
+            )
 
     # ------------------------------------------------------------------ scope checks
     def scope_warnings(self) -> list[str]:

@@ -38,7 +38,7 @@ from ._indicators import FloatArray, indicator_probability
 from ._models import Asset, Indicator
 from ._project import Project, ProjectError, h3_center, h3_ring
 from ._scales import Scoring
-from ._variables import info, normalise
+from ._variables import canonical_threshold, info, normalise
 
 log = logging.getLogger(__name__)
 
@@ -216,11 +216,17 @@ def build_profile(
 
     for variable, inds in by_var.items():
         vi = info(variable)
+        # Thresholds in the variable's canonical units (Project.load has already
+        # rejected units that cannot be converted).
+        thr = {
+            ind.indicator_id: canonical_threshold(variable, ind.threshold, ind.units)
+            for ind in inds
+        }
         for ind in inds:
             if vi.units and ind.units != vi.units:
                 notes.append(
-                    f"{ind.indicator_id}: indicator units {ind.units!r} differ from "
-                    f"{variable} canonical units {vi.units!r} -- check threshold"
+                    f"{ind.indicator_id}: threshold {ind.threshold:g} {ind.units} "
+                    f"converted to {thr[ind.indicator_id]:g} {vi.units}"
                 )
         windows = source.windows(variable, ch.scenario)
         for period in ch.period_labels():
@@ -269,10 +275,12 @@ def build_profile(
 
                     def prob(cv: Curve) -> float:
                         return indicator_probability(
-                            cv.q, cv.v, ind.operator, ind.threshold
+                            cv.q, cv.v, ind.operator, thr[ind.indicator_id]
                         ).p
 
-                    res = indicator_probability(c.q, c.v, ind.operator, ind.threshold)
+                    res = indicator_probability(
+                        c.q, c.v, ind.operator, thr[ind.indicator_id]
+                    )
                     L = scoring.likelihood(res.p)
                     sens = {
                         "edge": [res.p * (1 - margin), min(res.p * (1 + margin), 1.0)],
@@ -401,16 +409,9 @@ def check_source_version(project: Project, data_version: str) -> None:
 
 
 def check_inputs_unchanged(project: Project) -> None:
-    """Raise if a profile input file changed since ``project`` was loaded."""
-    names = profile_inputs(project)
-    if project._loaded_hash(names) != project.file_hash(names):
-        changed = [
-            f for f in names if project._loaded_hash([f]) != project.file_hash([f])
-        ]
-        raise ProjectError(
-            f"{', '.join(changed)} changed since the project was loaded, so the "
-            "profile does not reflect the current inputs; run `pievc profile` again"
-        )
+    """Raise if a profile input changed on disk or in memory since ``project``
+    was loaded."""
+    project.check_snapshot(profile_inputs(project))
 
 
 def write_profile(
