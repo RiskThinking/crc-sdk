@@ -268,3 +268,7 @@ def test_bounds_at_the_poles_and_antimeridian() -> None:
     assert b.west == pytest.approx(-10.1) and b.east == pytest.approx(10.1)
     b = padded_bounds([-89.99], [-180.0])
     assert b.south == -90.0
+    b = padded_bounds([10.0, 11.0, 12.0], [-123.1, -123.1, -123.1])
+    assert b.west == pytest.approx(-123.2) and b.east == pytest.approx(-123.0)
+    b = padded_bounds([10.0, 11.0], [180.0, -180.0])
+    assert b.west == pytest.approx(179.9) and b.east == pytest.approx(-179.9)

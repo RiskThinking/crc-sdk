@@ -207,7 +207,9 @@ def padded_bounds(
     +/-180 wraps round.
     """
     south, north = max(min(lats) - pad, -90.0), min(max(lats) + pad, 90.0)
-    xs = sorted(float(x) for x in lons)
+    # Distinct longitudes only (180 and -180 are the same meridian): repeated
+    # values would add zero-width gaps and make one meridian look like a circle.
+    xs = sorted({-180.0 if float(x) == 180.0 else float(x) for x in lons})
     # The covering arc starts just after the widest gap between neighbours
     # (including the gap that wraps from the last point to the first).
     gaps = [(xs[(i + 1) % len(xs)] - x) % 360.0 for i, x in enumerate(xs)]
