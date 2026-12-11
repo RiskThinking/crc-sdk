@@ -106,6 +106,7 @@ ERA5_STORE = era.ARCO_0P25
 CMIP6_CATALOGUE = cmip.CATALOGUE_URL
 NEX_BUCKET = "https://nex-gddp-cmip6.s3.us-west-2.amazonaws.com"
 NEX_PREFIX = "NEX-GDDP-CMIP6/"
+NEX_ATTRIBUTION = "NASA Earth Exchange NEX-GDDP-CMIP6"
 _OPERATIONS = {
     "annual_maximum_daily_maximum_temperature": "txx",
     "annual_minimum_daily_minimum_temperature": "tnn",
@@ -1663,6 +1664,16 @@ def _nex_files(objects: dict[str, str | None]) -> dict[int, tuple[str, str | Non
     return files
 
 
+def _nex_terms(resource: ResourceIdentity, attrs: Any) -> ResourceIdentity:
+    """Record the terms a NEX NetCDF file declares in its global attributes."""
+    licence = attrs.get("license") or attrs.get("licence") or attrs.get("cmip6_license")
+    return replace(
+        resource,
+        license=resource.license if licence is None else str(licence),
+        attribution=NEX_ATTRIBUTION,
+    )
+
+
 def _nex_record(files: dict[int, tuple[str, str | None]], id: str) -> ResourceIdentity:
     return ResourceIdentity(
         NEX_BUCKET + "/" + NEX_PREFIX + id + "/",
@@ -1670,7 +1681,7 @@ def _nex_record(files: dict[int, tuple[str, str | None]], id: str) -> ResourceId
         + hashlib.sha256(
             json.dumps(sorted(files.items()), separators=(",", ":")).encode()
         ).hexdigest(),
-        attribution="NASA Earth Exchange NEX-GDDP-CMIP6",
+        attribution=NEX_ATTRIBUTION,
     )
 
 
@@ -1833,7 +1844,7 @@ def _nex_source(
     header, header_resource = netcdf_header_snapshot(
         scope, NEX_BUCKET + "/" + files[min(files)][0], variable
     )
-    resources.append(header_resource)
+    resources.append(_nex_terms(header_resource, header["attrs"]))
     # NEX-GDDP-CMIP6 keeps each model's native CF calendar (Gregorian, 365-day
     # or 360-day); days are decoded and years reduced in that calendar.
     calendar = calendar_name(header.get("calendar"))
@@ -1862,9 +1873,9 @@ def _nex_source(
             area=node.state.area,
             variable=variable,
             resolution=0.25,
-            attribution="NASA Earth Exchange NEX-GDDP-CMIP6",
+            attribution=NEX_ATTRIBUTION,
         )
-        resources.append(resource)
+        resources.append(_nex_terms(resource, group.attrs))
         actual_calendar = calendar_name(group["time"].attrs.get("calendar"))
         if actual_calendar is not calendar:
             raise ValueError(
@@ -1876,17 +1887,6 @@ def _nex_source(
         array = group[variable]
         if array.attrs.get("units") != recipe.source_unit:
             raise ValueError("NEX source units contradict its named indicator")
-        licence = (
-            group.attrs.get("license")
-            or group.attrs.get("licence")
-            or group.attrs.get("cmip6_license")
-        )
-        if licence is not None:
-            resources[-1] = replace(
-                resource,
-                license=str(licence),
-                attribution="NASA Earth Exchange NEX-GDDP-CMIP6",
-            )
         cal = cf_calendar(calendar)
         ordinals = cmip.decode_time_ordinals(
             np.asarray(group["time"][:]),
