@@ -180,6 +180,37 @@ DEFAULT_CRITERIA = {
 }
 
 
+def check_bands(bands: Sequence[RiskBand], risk_range: tuple[int, int]) -> None:
+    """Raise ValueError unless ``bands`` are uniquely named, in ascending order
+    and contiguous over whole Risk scores, covering ``risk_range``."""
+    if not bands:
+        raise ValueError("risk_bands is empty")
+    labels = [b.label for b in bands]
+    dup = sorted({x for x in labels if labels.count(x) > 1})
+    if dup:
+        raise ValueError(f"risk band labels must be unique; repeated {dup}")
+    for b in bands:
+        if not (float(b.min).is_integer() and float(b.max).is_integer()):
+            raise ValueError(
+                f"risk band {b.label!r}: min and max must be whole numbers"
+            )
+        if b.min > b.max:
+            raise ValueError(f"risk band {b.label!r}: min {b.min:g} > max {b.max:g}")
+    for a, b in zip(bands, bands[1:]):
+        if b.min != a.max + 1:
+            raise ValueError(
+                f"risk bands {a.label!r} (to {a.max:g}) and {b.label!r} (from "
+                f"{b.min:g}) must be contiguous and in ascending order: "
+                f"{b.label!r} should start at {a.max + 1:g}"
+            )
+    lo, hi = risk_range
+    if bands[0].min > lo or bands[-1].max < hi:
+        raise ValueError(
+            f"risk bands cover {bands[0].min:g}-{bands[-1].max:g} but Risk scores "
+            f"range {lo}-{hi}"
+        )
+
+
 class Scoring:
     """A charter's scoring configuration resolved against its scale family."""
 
@@ -189,6 +220,12 @@ class Scoring:
         self.bands: tuple[RiskBand, ...] = (
             tuple(spec.risk_bands) if spec.risk_bands else self.family.risk_bands
         )
+        check_bands(self.bands, self._risk_range())
+
+    def _risk_range(self) -> tuple[int, int]:
+        """Lowest and highest Risk score (L x C) the scales can produce."""
+        ls = [lv.score for lv in self.family.likelihood]
+        return min(ls) * self.family.c_min, max(ls) * self.family.c_max
 
     # -- likelihood
     def likelihood(self, p: float | None) -> int | None:
@@ -242,11 +279,13 @@ class Scoring:
     def band(self, risk: float | None) -> RiskBand | None:
         if risk is None or (isinstance(risk, float) and math.isnan(risk)):
             return None
+        # The first band whose upper bound reaches the score: the same rule as the
+        # workbook formula. check_bands() makes the bands contiguous, so this is
+        # also the band that contains the score.
         for b in self.bands:
-            if b.min <= risk <= b.max:
+            if risk <= b.max:
                 return b
-        # outside configured bands: clamp to the nearest end
-        return self.bands[0] if risk < self.bands[0].min else self.bands[-1]
+        return self.bands[-1]
 
     def band_order(self) -> list[str]:
         return [b.label for b in self.bands]

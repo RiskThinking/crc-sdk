@@ -159,13 +159,7 @@ class CrcOpenSource:
     ) -> pd.DataFrame:
         lats = [a.lat for a in assets]
         lons = [a.lon for a in assets]
-        pad = 0.1
-        area = Bounds(
-            west=min(lons) - pad,
-            south=min(lats) - pad,
-            east=max(lons) + pad,
-            north=max(lats) + pad,
-        )
+        area = padded_bounds(lats, lons)
         rps = [1.0 / (1.0 - q) for q in qs]
         book = Assets(
             {
@@ -200,6 +194,36 @@ class CrcOpenSource:
         ]
         df["asset_id"] = df["asset_id"].astype(str)
         return df[["asset_id", "support_id", "q", "value"]].reset_index(drop=True)
+
+
+def padded_bounds(
+    lats: Sequence[float], lons: Sequence[float], pad: float = 0.1
+) -> Bounds:
+    """Bounds around the points, padded by ``pad`` degrees.
+
+    Latitude padding stops at the poles. Longitude uses the smallest arc that
+    covers the points, so points either side of the antimeridian give bounds
+    with west > east (crossing it), as ``Bounds`` expects; padding past
+    +/-180 wraps round.
+    """
+    south, north = max(min(lats) - pad, -90.0), min(max(lats) + pad, 90.0)
+    xs = sorted(float(x) for x in lons)
+    # The covering arc starts just after the widest gap between neighbours
+    # (including the gap that wraps from the last point to the first).
+    gaps = [(xs[(i + 1) % len(xs)] - x) % 360.0 for i, x in enumerate(xs)]
+    if len(xs) == 1:
+        gaps = [360.0]
+    i = max(range(len(xs)), key=lambda k: gaps[k])
+    west, span = xs[(i + 1) % len(xs)], 360.0 - gaps[i]
+    if span + 2 * pad >= 360.0:
+        return Bounds(west=-180.0, south=south, east=180.0, north=north)
+
+    def wrap(x: float) -> float:
+        return ((x + 180.0) % 360.0) - 180.0 if not -180.0 <= x <= 180.0 else x
+
+    return Bounds(
+        west=wrap(west - pad), south=south, east=wrap(west + span + pad), north=north
+    )
 
 
 # --------------------------------------------------------------------------- table

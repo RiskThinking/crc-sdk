@@ -214,3 +214,57 @@ def test_project_csvs_keep_exact_asset_ids(tmp_path: Path) -> None:
     loaded = Project.load(p.root)
     assert "NA" in {a.asset_id for a in loaded.assets}
     assert "NA" in {e.asset_id for e in loaded.elements}
+
+
+# --------------------------------------------------------------------------- bands
+def test_custom_risk_bands_must_be_contiguous_and_cover_the_range(
+    tmp_path: Path,
+) -> None:
+    from crc_sdk.pievc import RiskBand, ScoringSpec
+    from crc_sdk.pievc._scales import Scoring
+
+    def bands(*b: tuple[str, int, int]) -> ScoringSpec:
+        return ScoringSpec(
+            risk_bands=[RiskBand(label=x, min=lo, max=hi) for x, lo, hi in b]
+        )
+
+    with pytest.raises(ValueError, match="contiguous"):
+        Scoring(bands(("Low", 0, 10), ("Medium", 15, 20), ("High", 21, 49)))
+    with pytest.raises(ValueError, match="unique"):
+        Scoring(bands(("Low", 0, 10), ("Low", 11, 49)))
+    with pytest.raises(ValueError, match="range 0-49"):
+        Scoring(bands(("Low", 0, 10), ("High", 11, 40)))
+    with pytest.raises(ValueError, match="contiguous"):
+        Scoring(bands(("High", 21, 49), ("Low", 0, 20)))
+    s = Scoring(bands(("Low", 0, 10), ("Medium", 11, 20), ("High", 21, 49)))
+    labels = [b.label if (b := s.band(r)) else None for r in (10, 11, 12, 20, 21)]
+    assert labels == ["Low", "Medium", "Medium", "Medium", "High"]
+
+    p, _, _ = _setup(tmp_path)
+    _set(
+        p.root,
+        "charter.yaml",
+        lambda d: d["scoring"].update(
+            risk_bands=[
+                {"label": "Low", "min": 0, "max": 10},
+                {"label": "Medium", "min": 15, "max": 20},
+                {"label": "High", "min": 21, "max": 49},
+            ]
+        ),
+    )
+    with pytest.raises(ProjectError, match="charter.yaml scoring"):
+        Project.load(p.root)
+
+
+# --------------------------------------------------------------------------- bounds
+def test_bounds_at_the_poles_and_antimeridian() -> None:
+    from crc_sdk.pievc._hazard import padded_bounds
+
+    b = padded_bounds([89.95], [179.95])
+    assert b.north == 90.0 and b.west > b.east  # crosses the antimeridian
+    b = padded_bounds([10.0, 11.0], [179.9, -179.8])
+    assert b.west == pytest.approx(179.8) and b.east == pytest.approx(-179.7)
+    b = padded_bounds([10.0, 11.0], [-10.0, 10.0])
+    assert b.west == pytest.approx(-10.1) and b.east == pytest.approx(10.1)
+    b = padded_bounds([-89.99], [-180.0])
+    assert b.south == -90.0

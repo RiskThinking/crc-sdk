@@ -708,3 +708,19 @@ def test_instance_and_mapping_defaults(checker: ModuleType) -> None:
             known,
             "f",
         )
+
+
+def test_missing_optional_module_is_skipped_unless_required(
+    checker: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(name: str) -> ModuleType:
+        raise ModuleNotFoundError("No module named 'pandas'", name="pandas")
+
+    monkeypatch.setattr(checker.importlib, "import_module", missing)
+    declaration = {"extra": "pievc", "exports": []}
+    monkeypatch.setattr(checker, "SKIPPED_MODULES", [])
+    assert checker._runtime_module_errors("crc_sdk.pievc", declaration) == []
+    assert checker.SKIPPED_MODULES
+    monkeypatch.setattr(checker, "REQUIRE_MODULES", True)
+    errors = checker._runtime_module_errors("crc_sdk.pievc", declaration)
+    assert errors and "not importable" in errors[0]

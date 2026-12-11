@@ -177,7 +177,7 @@ jobs:
           uv pip install --python "$WHEEL_PYTHON" -r "$RUNNER_TEMP/locked.txt" "${wheels[0]}[zarr,netcdf,raster,pievc,test]" "$RUNNER_TEMP"/framework-wheel/*.whl
           uv pip check --python "$WHEEL_PYTHON"
           cd "$RUNNER_TEMP"
-          # Optional modules are verified once their extras are installed.
-          "$WHEEL_PYTHON" -I "$GITHUB_WORKSPACE/crc-sdk/tools/api_contracts/check.py" --runtime
+          # Every extra is installed here, so every optional module must import.
+          "$WHEEL_PYTHON" -I "$GITHUB_WORKSPACE/crc-sdk/tools/api_contracts/check.py" --runtime --require-modules
           "$WHEEL_PYTHON" -I -m pytest -q --import-mode=importlib "$GITHUB_WORKSPACE/crc-sdk/tests"
           "$WHEEL_PYTHON" -I "$GITHUB_WORKSPACE/crc-sdk/tools/check_examples.py"

@@ -1011,6 +1011,9 @@ def _runtime_export_errors(
 
 
 SKIPPED_MODULES: list[str] = []
+# Set by --require-modules: an optional module that cannot be imported is an
+# error, for installations that requested every extra.
+REQUIRE_MODULES = False
 
 
 def _runtime_module_errors(module_name: str, contract: Mapping[str, Any]) -> list[str]:
@@ -1018,7 +1021,11 @@ def _runtime_module_errors(module_name: str, contract: Mapping[str, Any]) -> lis
     try:
         module = importlib.import_module(module_name)
     except ModuleNotFoundError as error:
-        if error.name is not None and not error.name.startswith("crc_sdk"):
+        if (
+            not REQUIRE_MODULES
+            and error.name is not None
+            and not error.name.startswith("crc_sdk")
+        ):
             # The optional extra is not installed: a base installation is
             # valid without it. Installations with the extra are checked.
             SKIPPED_MODULES.append(
@@ -1137,6 +1144,12 @@ def main() -> int:
         help="require installed implementation conformance",
     )
     parser.add_argument(
+        "--require-modules",
+        action="store_true",
+        help="with --runtime, fail if an optional module cannot be imported "
+        "(for installations with every extra)",
+    )
+    parser.add_argument(
         "--package-root",
         type=Path,
         help="site-packages directory to inspect without source shadowing",
@@ -1153,6 +1166,10 @@ def main() -> int:
         check_schema_versions(release)
         if arguments.package_root is not None and not arguments.runtime:
             raise ContractError("--package-root requires --runtime")
+        if arguments.require_modules and not arguments.runtime:
+            raise ContractError("--require-modules requires --runtime")
+        global REQUIRE_MODULES
+        REQUIRE_MODULES = arguments.require_modules
         if arguments.runtime:
             check_runtime(contract, release, arguments.package_root)
     except (

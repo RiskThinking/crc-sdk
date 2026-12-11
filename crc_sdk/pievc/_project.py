@@ -32,6 +32,7 @@ from pydantic import ValidationError
 
 from ._enums import Tier
 from ._models import Asset, Charter, Element, Indicator
+from ._scales import Scoring
 from ._variables import canonical_threshold
 
 ManifestValue = str | int | float | bool | None
@@ -146,6 +147,10 @@ class Project:
         loaded = {f: (root / f).read_bytes() for f in INPUT_FILES}
 
         charter = Charter(**yaml.safe_load(loaded["charter.yaml"].decode("utf-8")))
+        try:
+            Scoring(charter.scoring)  # validates custom risk bands
+        except ValueError as err:
+            errors.append(f"charter.yaml scoring: {err}")
 
         adf = read_csv_ids(loaded["assets.csv"], ["asset_id", "h3_r5"])
         assets: list[Asset] = []
