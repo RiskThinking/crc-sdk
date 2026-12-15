@@ -189,6 +189,13 @@ def hydat_rows(payload: object, stations: Sequence[str]) -> list[dict[str, objec
     return result
 
 
+# WMO's archive of weather and climate extremes: -89.2 °C at Vostok (1983) and
+# 56.7 °C at Furnace Creek (1913). ISD's format limits (-93.2 to +61.8 °C) bound
+# what a report can store, not what air temperature can be.
+_AIR_TEMPERATURE_MINIMUM = -89.2
+_AIR_TEMPERATURE_MAXIMUM = 56.7
+
+
 ECCC_FIELDS = {
     "MEAN_TEMPERATURE": "eccc:daily_mean_temperature",
     "MIN_TEMPERATURE": "eccc:daily_minimum_temperature",
@@ -200,6 +207,7 @@ ECCC_FIELDS = {
     "SPEED_MAX_GUST": "eccc:daily_maximum_wind_gust",
 }
 _ECCC_PRECIPITATION = {"TOTAL_PRECIPITATION", "TOTAL_RAIN", "TOTAL_SNOW"}
+_ECCC_TEMPERATURE = {"MEAN_TEMPERATURE", "MIN_TEMPERATURE", "MAX_TEMPERATURE"}
 # ECCC daily data flags whose amount is not the day's measured amount. A and F
 # values total several days; C and L days are published as 0.
 _ECCC_UNMEASURED_DAY = {
@@ -232,7 +240,14 @@ def eccc_rows(payload: object, stations: Sequence[str]) -> list[dict[str, object
             if field in p:
                 value = number(p.get(field), field, missing=True)
                 flag = p.get(f"{field}_FLAG")
-                rejected = field in _ECCC_PRECIPITATION and flag in _ECCC_UNMEASURED_DAY
+                flagged = field in _ECCC_PRECIPITATION and flag in _ECCC_UNMEASURED_DAY
+                implausible = (
+                    field in _ECCC_TEMPERATURE
+                    and value is not None
+                    and not _AIR_TEMPERATURE_MINIMUM
+                    <= value
+                    <= _AIR_TEMPERATURE_MAXIMUM
+                )
                 result.append(
                     observed_record(
                         variable,
@@ -240,11 +255,13 @@ def eccc_rows(payload: object, stations: Sequence[str]) -> list[dict[str, object
                         lon,
                         lat,
                         when,
-                        None if rejected else value,
+                        None if flagged or implausible else value,
                         missing_reason=(
                             f"ECCC flags this amount {flag!r}: "
                             f"{_ECCC_UNMEASURED_DAY[cast(str, flag)]}."
-                            if rejected
+                            if flagged
+                            else "ECCC temperature lies outside the WMO world records."
+                            if implausible
                             else "The source reports no valid observation."
                         ),
                     )
@@ -333,11 +350,6 @@ def noaa_projection_rows(
     return result
 
 
-# WMO's archive of weather and climate extremes: -89.2 °C at Vostok (1983) and
-# 56.7 °C at Furnace Creek (1913). ISD's format limits (-93.2 to +61.8 °C) bound
-# what a report can store, not what air temperature can be.
-_AIR_TEMPERATURE_MINIMUM = -89.2
-_AIR_TEMPERATURE_MAXIMUM = 56.7
 _ISD_ACCEPTED = {"1", "5"}
 _GHCN_ACCEPTED = {"", "1", "5"}
 _GHCN_ISD_SOURCES = {"313", "314", "315", "322", "335", "343", "344", "346"}

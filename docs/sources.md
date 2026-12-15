@@ -324,6 +324,8 @@ snowfall amount flagged `A` or `F` (accumulated over more than one day), `C`
 (amount uncertain) or `L` (may or may not have occurred) is not a measured
 daily amount, so it is missing with `source_no_data` and the flag in its
 message. Trace (`T`) amounts remain 0 and estimated (`E`) values are kept.
+Mean, minimum and maximum temperatures outside the WMO world records are
+missing with `source_no_data`, as for GHCNh and ISD.
 
 An inspected `SeriesReference` selects the indicator and supplies the
 observation years when it contains a dated window. Its inventory release

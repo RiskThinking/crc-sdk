@@ -166,9 +166,14 @@ def test_eccc_accumulated_and_uncertain_precipitation_is_not_a_daily_amount() ->
         day(5, TOTAL_PRECIPITATION=0, TOTAL_PRECIPITATION_FLAG="T"),
         day(6, TOTAL_PRECIPITATION=3.2, TOTAL_PRECIPITATION_FLAG="E"),
         day(7, MAX_TEMPERATURE=21.5, MAX_TEMPERATURE_FLAG="E"),
+        day(8, MAX_TEMPERATURE=56.7, MIN_TEMPERATURE=-89.2),
+        day(9, MAX_TEMPERATURE=61.0, MEAN_TEMPERATURE=-90.0),
     ]
     rows = eccc_rows({"type": "FeatureCollection", "features": features}, ["6158355"])
-    assert [row["value"] for row in rows] == [None, None, None, None, 0.0, 3.2, 21.5]
+    values = [row["value"] for row in rows]
+    assert values == [None, None, None, None, 0.0, 3.2, 21.5, -89.2, 56.7, None, None]
+    assert all("WMO world records" in str(row["failure"]) for row in rows[-2:])
+    rows = rows[:7]
     failures = [cast(dict[str, str], row["failure"]) for row in rows[:4]]
     assert [failure["code"] for failure in failures] == ["source_no_data"] * 4
     assert "accumulated over more than one day" in failures[0]["message"]
