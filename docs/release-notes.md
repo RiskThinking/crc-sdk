@@ -2,7 +2,11 @@
 
 [Docs index](README.md)
 
-## Unreleased
+## 1.3.0a3
+
+Third prerelease of 1.3.0. It requires `crc-framework>=1.3.0a1,<2` and is
+tested with crc-framework 1.3.0a6. Interfaces and formats are unchanged from
+1.3.0a2; station source values change as below.
 
 - GHCNh and ISD accept air temperatures within the WMO world records, −89.2 °C
   to 56.7 °C, instead of ISD's storage range of −93.2 °C to 61.8 °C. Reports
