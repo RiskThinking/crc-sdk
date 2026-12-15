@@ -235,6 +235,11 @@ class _DamageKnot:
     failure_message: str | None
 
 
+def _asset_order(asset_id: AssetId) -> tuple[str, bool]:
+    """Preserve framework string order and break ties by ID type."""
+    return str(asset_id), isinstance(asset_id, str)
+
+
 def _update(digest: hashlib._Hash, value: object) -> None:
     digest.update(_dump(value).encode())
     digest.update(b"\n")
@@ -422,12 +427,12 @@ def prepare_loss_inputs(
     policy: PolicyColumns,
     tail_completion: cf.TailCompletion | None,
     scope: ExecutionScope,
-    required_asset_columns: tuple[str, ...] = (),
+    required_asset_columns: tuple[str, ...],
 ) -> _LossInputs:
     """Resolve the selected source graph and require full book coverage."""
     node = _EvaluationNode(
         evaluation._plan,
-        required_asset_columns=(*required_asset_columns, *policy._columns()),
+        required_asset_columns=required_asset_columns,
         collect_context_failures=True,
     )
     try:
@@ -502,7 +507,9 @@ def prepare_loss_inputs(
     if not policy._columns():
         policy_rows = [{}] * len(ids)
     entries = zip(ids, assets.geometries, policy_rows, strict=True)
-    for asset_id, wkb, policy_row in sorted(entries, key=lambda item: str(item[0])):
+    for asset_id, wkb, policy_row in sorted(
+        entries, key=lambda item: _asset_order(item[0])
+    ):
         point = from_wkb(wkb)
         if point.geom_type != "Point":
             diagnostics.append(
