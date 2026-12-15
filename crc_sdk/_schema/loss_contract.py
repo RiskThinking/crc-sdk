@@ -35,7 +35,16 @@ def annual_loss_json_schema() -> dict[str, object]:
             seed=u64,
             peak_correlation=fraction,
             decay_length_km={"type": "number", "exclusiveMinimum": 0},
-            damage_cv=amount,
+            secondary_uncertainty={
+                "oneOf": [
+                    record(kind={"const": "beta"}, cv=amount),
+                    record(
+                        kind={"const": "lognormal"},
+                        sigma=amount,
+                        upper={"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+                    ),
+                ]
+            },
             repair_tolerance=nullable(amount),
             calibration_source=nullable(identifier),
         ),

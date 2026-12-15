@@ -84,7 +84,7 @@ def _spec_document(spec: AnnualLossSpec) -> dict[str, object]:
         "seed": spec.seed,
         "peak_correlation": spec.peak_correlation,
         "decay_length_km": spec.decay_length_km,
-        "damage_cv": spec.damage_cv,
+        "secondary_uncertainty": _load(spec.secondary_uncertainty.to_json()),
         "repair_tolerance": spec.repair_tolerance,
         "calibration_source": spec.calibration_source,
     }
@@ -98,7 +98,7 @@ def _spec(value: object) -> AnnualLossSpec:
             "seed",
             "peak_correlation",
             "decay_length_km",
-            "damage_cv",
+            "secondary_uncertainty",
             "repair_tolerance",
             "calibration_source",
         },
@@ -110,7 +110,9 @@ def _spec(value: object) -> AnnualLossSpec:
         seed=_integer(document["seed"], "seed"),
         peak_correlation=_number(document["peak_correlation"], "peak_correlation"),
         decay_length_km=_number(document["decay_length_km"], "decay_length_km"),
-        damage_cv=_number(document["damage_cv"], "damage_cv"),
+        secondary_uncertainty=crc_framework.SecondaryUncertainty.from_json(
+            _dump(document["secondary_uncertainty"])
+        ),
         repair_tolerance=None
         if tolerance is None
         else _number(tolerance, "repair_tolerance"),

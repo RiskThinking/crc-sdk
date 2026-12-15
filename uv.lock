@@ -145,40 +145,40 @@ wheels = [
 
 [[package]]
 name = "crc-framework"
-version = "1.3.0a6"
+version = "1.3.0a7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ac/9b/8642ccbfaf894dfe28feb6b6da6c2cd16805b133e7667b5d60beb8de86b5/crc_framework-1.3.0a6.tar.gz", hash = "sha256:49be24c33e7368d1eee93e0320177a026b77194aa71aa0bff5f4198b0f65179d", size = 6401718, upload-time = "2026-12-15T16:59:35.964Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/82/c2/df483872e42b9cfb702d7abf5d7a531c114be448e5cccb73bd9e1b48cea5/crc_framework-1.3.0a7.tar.gz", hash = "sha256:8d54d90e26bd6e7e4d04f4adf09a7fa7763c766ed7fedb3f5a8fa9d665ae7f06", size = 6410687, upload-time = "2026-12-15T20:46:48.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ea/31/66f43e3dfbaf83b778cf804e6c9a570e0b2cf46b8a41c0948372d245fdca/crc_framework-1.3.0a6-cp311-cp311-macosx_10_12_x86_64.whl", hash = "sha256:ec394b9a84d5c4c63526eb94a3ef54ba809ef74512165e1ad33929a9afdbbb10", size = 8916590, upload-time = "2026-12-15T16:58:50.85Z" },
-    { url = "https://files.pythonhosted.org/packages/26/3d/03032e0f4e64f7d5fa6b3ce0d21f90ec1d11d47ffb4ff2c6f5b407170186/crc_framework-1.3.0a6-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:c6187d1ceba31821ede376b901ed7c09819d97523adaa208276abfbfd80debf5", size = 8854954, upload-time = "2026-12-15T16:58:53.214Z" },
-    { url = "https://files.pythonhosted.org/packages/50/34/44c38f38c7ae79f6c3db7f141808ea4addffebb3b2448cdf3a3c237ea657/crc_framework-1.3.0a6-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:6a72d9e773da77f7f42161cd3a98cbb35b6a7989c1b9532410789e75e57556c6", size = 6970782, upload-time = "2026-12-15T16:58:55.331Z" },
-    { url = "https://files.pythonhosted.org/packages/0a/50/035ea5bfecabfbfb230a3a73e07251009d30731640cab753e7fa87ffc994/crc_framework-1.3.0a6-cp311-cp311-win_amd64.whl", hash = "sha256:23ccd6e0eac63cf7c236a03db964d9e9b99d6e53f61c5e77278a3738fb4339c4", size = 8710621, upload-time = "2026-12-15T16:58:57.113Z" },
-    { url = "https://files.pythonhosted.org/packages/55/65/1e1b45fcd1abafe7287d9aba63a690d2134593974d160da50cb9151d9620/crc_framework-1.3.0a6-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:42db7ac57ba6c48d6cd1424d58fe2bdc88adcc0efc8f9894c207a90e5b224dc9", size = 8921144, upload-time = "2026-12-15T16:58:59.517Z" },
-    { url = "https://files.pythonhosted.org/packages/5e/c5/3549009ad74630f34a4dcc53dbfd1dc2bf596e46a5b47ff4343ba9a92a96/crc_framework-1.3.0a6-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:37d8bcad9404922b68e307ee9aa900ad21239be8f868d66c7bc08ee8df442e6c", size = 8846849, upload-time = "2026-12-15T16:59:02.107Z" },
-    { url = "https://files.pythonhosted.org/packages/4a/45/0de8b2702ecb1c57828a89688120cf36436644e409fb653485110590aa26/crc_framework-1.3.0a6-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:db48e4c67ebba81663da8601517036e0a1dcfe1068798b20e896feb26809ecc0", size = 6962083, upload-time = "2026-12-15T16:59:04.537Z" },
-    { url = "https://files.pythonhosted.org/packages/6a/1c/b9a4cec1a9479104cdabda69cb8dc15daa41bb46c9e141347ea5f500d841/crc_framework-1.3.0a6-cp312-cp312-win_amd64.whl", hash = "sha256:cd6f5bc444dbeb03640e44a555c15a4deead2d221923c1dd315fad5f65ee1138", size = 8706430, upload-time = "2026-12-15T16:59:06.547Z" },
-    { url = "https://files.pythonhosted.org/packages/f2/73/acb2ee0d480d4f8e27b018b1d040e1a1f2304cf62f16d1a1bf3714149f01/crc_framework-1.3.0a6-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:3835fe14e5314f4dbc43de281c1f714961fb4456d5305a1d09d66e6130055daf", size = 8920825, upload-time = "2026-12-15T16:59:09.016Z" },
-    { url = "https://files.pythonhosted.org/packages/8a/1f/6f5efbee1ad91befadda162dd6d1bc1a8edd80e1e4f02d01c13080913cd7/crc_framework-1.3.0a6-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:b615ad4bcce9eaad025418a975d4af45fc1e5c3362dbab44fd14810166ad17c1", size = 8846076, upload-time = "2026-12-15T16:59:11.301Z" },
-    { url = "https://files.pythonhosted.org/packages/b8/f2/7f62074872f63ad01e05703bab022a7fb6f8e33a86aaa9d46159975c865b/crc_framework-1.3.0a6-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:220b0a5f291232e354e4c1e4ba9057b9b28cf4d971be92ece95d98474463f186", size = 6963089, upload-time = "2026-12-15T16:59:13.409Z" },
-    { url = "https://files.pythonhosted.org/packages/5a/8c/17367cf8d3c1a94439a8c446fbf2268f4b6c6eb3e3c9466103f3798ef952/crc_framework-1.3.0a6-cp313-cp313-win_amd64.whl", hash = "sha256:49fc3787dfde47e0bdacd756832b9ba4b8d97614499f0ad41d24c620cdc0e252", size = 8705867, upload-time = "2026-12-15T16:59:15.728Z" },
-    { url = "https://files.pythonhosted.org/packages/c7/45/882d9eb5833ea6467cc7f8d5cad3c561084366c0017f38c4c0c8c58dc307/crc_framework-1.3.0a6-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:a7deb2e5c8154b4a040d61a3cf401e81f3ad29e494bdfe27f54dbade3ebf7112", size = 8921678, upload-time = "2026-12-15T16:59:18.089Z" },
-    { url = "https://files.pythonhosted.org/packages/95/f7/28ef20509b1f228ac035298e6af85d732b6e419cc62a4b53c8b44b2ee6ab/crc_framework-1.3.0a6-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:bab86f200fb2c9585c8c9c0ce049331829eccab8aa21a4463d2699664405ef33", size = 8846316, upload-time = "2026-12-15T16:59:20.875Z" },
-    { url = "https://files.pythonhosted.org/packages/3a/d9/b2eeb7221e10129bd88c3a239ca8a3c9f8a58d450aa5dc00e38bffbaeff1/crc_framework-1.3.0a6-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:84497a88cc577b5d7d30947354b36cec9e352647b22a5f3896bf868f9cb2cf68", size = 6965138, upload-time = "2026-12-15T16:59:23.059Z" },
-    { url = "https://files.pythonhosted.org/packages/23/be/18672bce59887cbea9872781b02e06d4302e9070c7c62f4d0c191570cbeb/crc_framework-1.3.0a6-cp314-cp314-win_amd64.whl", hash = "sha256:f03214a241fc62749dd105c2845cb2338a4c939e3b7ed47a8100842a84eb9732", size = 8706752, upload-time = "2026-12-15T16:59:24.992Z" },
-    { url = "https://files.pythonhosted.org/packages/53/b5/9ed8e611bd0c486491bf95fba60a90d18d7ffa44379b8bfa8d1b6a2e9670/crc_framework-1.3.0a6-cp314-cp314t-macosx_10_12_x86_64.whl", hash = "sha256:684806a2671121da22a5fd92c068f083020c927f28a1071a1139b6c9f6ee19af", size = 8920099, upload-time = "2026-12-15T16:59:27.325Z" },
-    { url = "https://files.pythonhosted.org/packages/90/dc/537a7fac6921c36a6366f2195735c81806c38d99babbc5a34a336e97dd61/crc_framework-1.3.0a6-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:4ef357642b201c932ce52263dbae7af50cf111da12f824b296d1b970871e8b6b", size = 8846676, upload-time = "2026-12-15T16:59:29.468Z" },
-    { url = "https://files.pythonhosted.org/packages/4f/6d/08d42533720a659c288f8bca407206ce72009baf08c8292533992e8e8a69/crc_framework-1.3.0a6-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:6667d36ab8914d1ae3a568da0ccd0728e2c129770a82776836e8df0443440c17", size = 6965519, upload-time = "2026-12-15T16:59:31.594Z" },
-    { url = "https://files.pythonhosted.org/packages/09/9a/e8d97eae1542e5e6b47ef818e325d62c72154f6f4953e86fd972f1b2f1c7/crc_framework-1.3.0a6-cp314-cp314t-win_amd64.whl", hash = "sha256:6e8ba1d1d1f279eb447c588d4288dd0c2144d14cb86dbc83e16c27eefdcc4bb1", size = 8706278, upload-time = "2026-12-15T16:59:33.774Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/50/1883948a2d75c48571e9dd6b552ee45781be4613647ab639e8c55e04600a/crc_framework-1.3.0a7-cp311-cp311-macosx_10_12_x86_64.whl", hash = "sha256:726afa943ccf17d3dc625359da2d448336b061b31fcc58d1c0702bf609a56a1a", size = 6629560, upload-time = "2026-12-15T20:45:54.648Z" },
+    { url = "https://files.pythonhosted.org/packages/54/d9/0f682e3481cd35baebfa62129713016401c1afb98f2e1121e2d29ca18f99/crc_framework-1.3.0a7-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:0e820716aa3466f8be17053a13082b020890a751309cda75e7d9a254eb7a39a7", size = 8860067, upload-time = "2026-12-15T20:45:56.871Z" },
+    { url = "https://files.pythonhosted.org/packages/24/39/b2ff11c8f9d21b86589bcfb47cad86b63a298c4dbb1dc855e73ba54e2490/crc_framework-1.3.0a7-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:bb274b0d56e953415fe2332ee90330c7657268ed11f77d9482a988c79f80e567", size = 9268310, upload-time = "2026-12-15T20:45:59.469Z" },
+    { url = "https://files.pythonhosted.org/packages/90/9e/d1bb0da58e6c0be0486f90c054c8be22ce1accd0bf720de5298424e787ef/crc_framework-1.3.0a7-cp311-cp311-win_amd64.whl", hash = "sha256:4e4902803b05c224e559986418d199a4da017b9abddc4b59710f7bc63627b491", size = 8717853, upload-time = "2026-12-15T20:46:02.029Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/39/cf196da17f534ccb656da9cfaedde45fbde165bf3a4e52d662368e5cdb6f/crc_framework-1.3.0a7-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:c4bf713f570a4ba4cffc5b3327e584454dea25aa2193c51c50eade31f1f081e7", size = 6634396, upload-time = "2026-12-15T20:46:04.376Z" },
+    { url = "https://files.pythonhosted.org/packages/37/51/51773f9d12853d1e48ee85cc5147bb699336b5607b4d316b91a83ad5d377/crc_framework-1.3.0a7-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:4ff860c55f22be1abcb7eeb72b5ca76a5378a1f7f7d3eb6b2d37106a1508ef71", size = 8851442, upload-time = "2026-12-15T20:46:06.565Z" },
+    { url = "https://files.pythonhosted.org/packages/34/05/129137ad848da8345adbe85d561f7e56682d25807186dcae2f776a0cdab4/crc_framework-1.3.0a7-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:1bf7fb748534a71dafe856d0bb917cc7635ea047c571494cb8cd536208dac2e9", size = 9263294, upload-time = "2026-12-15T20:46:09.141Z" },
+    { url = "https://files.pythonhosted.org/packages/68/ff/d4a4acaae09d599f68955cfa024e52b4f516b6c450b69fdbf65543f96643/crc_framework-1.3.0a7-cp312-cp312-win_amd64.whl", hash = "sha256:d7d290e5a3f7df04ea5288f6ede561205a4986b7734751b66bb008ff137be9ec", size = 8711420, upload-time = "2026-12-15T20:46:11.78Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/19/273ea7a9a8661fab26776e46271a6e13f54a787863383f381d10f36ab4ec/crc_framework-1.3.0a7-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:358cb8db5d9a5e86276d8bd764f47d962ae9aca9bcbb5719349f3cb532b69fd9", size = 6634068, upload-time = "2026-12-15T20:46:13.981Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/c0/5a62ffe061e0f1f2dce7f9674083ecad32fefc580d4b5bbfee326efbc0bc/crc_framework-1.3.0a7-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:b436c81b156a1f2e9ac716348696feb0538527be0612abda645f5b03391b1dee", size = 8851343, upload-time = "2026-12-15T20:46:16.248Z" },
+    { url = "https://files.pythonhosted.org/packages/be/2a/d646c5cb3b3a193172ddaacabe8881b8dd2059ba16becd6a6578e9613f17/crc_framework-1.3.0a7-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:73eb71e0a5cfb1695818c7e09c0da2283182ed691227f627f8fc350dc0782cbf", size = 9264018, upload-time = "2026-12-15T20:46:18.836Z" },
+    { url = "https://files.pythonhosted.org/packages/35/0c/03c2dfbb3c76bd7bc3429cf5c337c845d1e368eb5f0a7b893a19fb5a77f8/crc_framework-1.3.0a7-cp313-cp313-win_amd64.whl", hash = "sha256:30f592e6db46665ca6fc15bbee52762c561ae1ad36b143fadbb754e5ef836dac", size = 8711021, upload-time = "2026-12-15T20:46:21.343Z" },
+    { url = "https://files.pythonhosted.org/packages/a8/2d/8eb7a07a3d9c3d17b11b743646e23bc53da1933c5a75aed117c0f0c1f9ad/crc_framework-1.3.0a7-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:9e6cdde51a14404cee965a9a56afbef9eccf170f6644015168cf8ac971242315", size = 6634787, upload-time = "2026-12-15T20:46:23.68Z" },
+    { url = "https://files.pythonhosted.org/packages/0b/6d/453ca67d9f9dd7fd15d28b390441ce9b10006e0b3db6346a8e55621e33f1/crc_framework-1.3.0a7-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:21795a8b452e41da9b8c76aa6b31c6a6bc20ff0ea678b3950ef5ba28f8013e00", size = 8851903, upload-time = "2026-12-15T20:46:26.143Z" },
+    { url = "https://files.pythonhosted.org/packages/9b/f7/ff942ad7184eae7e3eb78606bda59bf4d15f08bba5e8108cf5a5bfd45836/crc_framework-1.3.0a7-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:b0602c75d85f503c610d392d2ac52e7dd8d7098e06f29d0c877020acc67b0aa7", size = 9264656, upload-time = "2026-12-15T20:46:28.712Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/92/d2f188bb23b3d465339513d4b44a40596d16224c435abc19364ac9b1fe90/crc_framework-1.3.0a7-cp314-cp314-win_amd64.whl", hash = "sha256:6e1288e1f99d19d2120c517d7a78c6202cc3b431e0fab0cafc8df63d75202232", size = 8712383, upload-time = "2026-12-15T20:46:35.117Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/1d/997c2e7f2d5aef34bad820c24de07eec50766a4e72e4aed5645c595b298e/crc_framework-1.3.0a7-cp314-cp314t-macosx_10_12_x86_64.whl", hash = "sha256:d3b866d260cb8a70fef214c080c6eb942615eabc8639aefd93c7dffd5e85d2f0", size = 6633344, upload-time = "2026-12-15T20:46:37.66Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/09/03334cd404cf21cfcb38c6ccdde67fb95e8de5d7eb52f23d10259d7e8ff7/crc_framework-1.3.0a7-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:27697354c32dc28907c070260de34f62fd4bd605f0cee85445f2b858d9c8f351", size = 8850318, upload-time = "2026-12-15T20:46:39.799Z" },
+    { url = "https://files.pythonhosted.org/packages/26/32/400c0b70fa9cccbb911e536c3ac8ca507ea2e3f7e21aa8b6f464d86f96e2/crc_framework-1.3.0a7-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:50e6aa2001e27a2fb08a856ee2d5b8c72c61f676d7f3b595f3de505457b05111", size = 9264496, upload-time = "2026-12-15T20:46:42.322Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/04/0ca2bddd0c856e8eb262b0447917177e130ac289f6e58d72b0b83017f5fe/crc_framework-1.3.0a7-cp314-cp314t-win_amd64.whl", hash = "sha256:e8c1cae8b9db528c1506753dc91f0b141f83dd56da82a34e5e5eb66ea33aeb88", size = 8711366, upload-time = "2026-12-15T20:46:45.399Z" },
 ]
 
 [[package]]
 name = "crc-sdk"
-version = "1.3.0a3"
+version = "1.3.0a4"
 source = { editable = "." }
 dependencies = [
     { name = "crc-framework" },
@@ -217,7 +217,7 @@ zarr = [
 
 [package.metadata]
 requires-dist = [
-    { name = "crc-framework", specifier = ">=1.3.0a1,<2" },
+    { name = "crc-framework", specifier = ">=1.3.0a7,<2" },
     { name = "duckdb", specifier = ">=1.4,<3" },
     { name = "fsspec", specifier = ">=2024" },
     { name = "h3", specifier = ">=4.2" },

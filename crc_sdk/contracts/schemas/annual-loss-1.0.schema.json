@@ -41,9 +41,49 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "damage_cv": {
-          "type": "number",
-          "minimum": 0
+        "secondary_uncertainty": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "beta"
+                },
+                "cv": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "cv"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "lognormal"
+                },
+                "sigma": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "upper": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "kind",
+                "sigma",
+                "upper"
+              ],
+              "additionalProperties": false
+            }
+          ]
         },
         "repair_tolerance": {
           "anyOf": [
@@ -73,7 +113,7 @@
         "seed",
         "peak_correlation",
         "decay_length_km",
-        "damage_cv",
+        "secondary_uncertainty",
         "repair_tolerance",
         "calibration_source"
       ],

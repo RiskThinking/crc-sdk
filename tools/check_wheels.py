@@ -34,10 +34,17 @@ def main() -> None:
         if not contract:
             raise SystemExit(f"empty Python contract in {package}")
         ledgers.append(ledger)
-    # The SDK owns its own version; a framework release cannot name the SDK
-    # releases that will later pair with it. Everything else must agree.
+    # The SDK owns its version and dependency range. Check both against the
+    # SDK wheel below, since they can change after the framework ships.
     framework_ledger, sdk_ledger = (
-        {**ledger, "packages": {**ledger["packages"], "sdk": None}}
+        {
+            **ledger,
+            "packages": {
+                **ledger["packages"],
+                "sdk": None,
+                "framework_requirement": None,
+            },
+        }
         for ledger in ledgers
     )
     if framework_ledger != sdk_ledger:

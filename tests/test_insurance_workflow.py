@@ -313,7 +313,9 @@ def _constant_run(
             currency="EUR",
             valuation_basis="replacement cost",
         ),
-        spec=cf.AnnualLossSpec(trials=32, damage_cv=0.0),
+        spec=cf.AnnualLossSpec(
+            trials=32, secondary_uncertainty=cf.SecondaryUncertainty.beta(0.0)
+        ),
         secondary_stream=stream,
         include_components=True,
     )

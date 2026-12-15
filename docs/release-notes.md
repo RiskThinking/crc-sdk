@@ -2,7 +2,18 @@
 
 [Docs index](README.md)
 
-## Unreleased
+## 1.3.0a4
+
+This alpha requires `crc-framework>=1.3.0a7,<2`. Replace
+`AnnualLossSpec(damage_cv=cv)` with
+`AnnualLossSpec(secondary_uncertainty=SecondaryUncertainty.beta(cv))` to
+reproduce the same draws with the same seed. Import both types from
+`crc_framework`.
+
+[Annual loss runs](insurance.md#simulate-save-and-compare) now record the
+beta or capped lognormal model and its parameters in the Annual Loss 1.0
+metadata. Regenerate loss files written by earlier alphas before reopening
+them with this version.
 
 - `ECCCDaily` temperatures outside the WMO world records, −89.2 °C to 56.7 °C,
   are missing with `source_no_data`, as GHCNh and ISD temperatures already are.
