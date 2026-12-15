@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "packages": {
     "framework": "1.3.0-alpha.6",
-    "sdk": "1.3.0a1",
+    "sdk": "1.3.0a2",
     "framework_requirement": "crc-framework>=1.3.0a1,<2"
   },
   "formats": {
