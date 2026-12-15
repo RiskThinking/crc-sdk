@@ -181,8 +181,12 @@ latest-year default as a read. Published STAC checksums identify the selected
 snapshot before downloading its Parquet files.
 
 IBTrACS reads return the points the chosen agency reported, at that agency's
-own position (`TOKYO_LAT`/`TOKYO_LON` for Tokyo, for example). A reported
-point without a wind or pressure value remains a row with `source_no_data`.
+own position (`TOKYO_LAT`/`TOKYO_LON` for Tokyo, for example). Each point has
+two variables, the agency's maximum sustained wind (`<agency>_WIND`, knots) and
+minimum central pressure (`<agency>_PRES`, hPa). A reported point without a
+wind or pressure value remains a row with `source_no_data`. Other NOAA columns,
+such as `NAME`, `NATURE`, `USA_SSHS`, wind radii, `USA_RMW` and `USA_ROCI`, are
+not returned; join NOAA's `SID` to the result's `group_id` to add them.
 `WMO` has no position of its own: its points are those with a responsible
 agency in `WMO_AGENCY`, at the file's combined `LAT`/`LON`.
 
@@ -306,6 +310,18 @@ valid temperature first, then FM-12 (SYNOP, tenths of a degree), FM-15 (METAR),
 FM-16 (special) and other types. The number of dropped reports is reported as
 the `isd_superseded_reports` diagnostic. GHCNh has already merged these reports
 at source and is the recommended station source.
+A GHCNh or ISD temperature is accepted when its NOAA quality code passed and it
+lies within the WMO world records, −89.2 °C to 56.7 °C. crc-sdk runs no
+temporal, climatological or neighbouring-station checks of its own. A failing
+sensor whose reports NOAA still coded as passed can give an implausible annual
+extreme within those records, so compare annual values with nearby stations
+before fitting when that matters.
+
+`ECCCDaily` returns ECCC's published daily values. A precipitation, rain or
+snowfall amount flagged `A` or `F` (accumulated over more than one day), `C`
+(amount uncertain) or `L` (may or may not have occurred) is not a measured
+daily amount, so it is missing with `source_no_data` and the flag in its
+message. Trace (`T`) amounts remain 0 and estimated (`E`) values are kept.
 
 An inspected `SeriesReference` selects the indicator and supplies the
 observation years when it contains a dated window. Its inventory release

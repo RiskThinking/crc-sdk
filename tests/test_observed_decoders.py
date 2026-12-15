@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pyarrow as pa  # type: ignore[import-untyped]
 import pyarrow.parquet as pq  # type: ignore[import-untyped]
 import pytest
 
-from crc_sdk._observed_decoders import ghcnh_rows, isd_rows
+from crc_sdk._observed_decoders import eccc_rows, ghcnh_rows, isd_rows
 from crc_sdk._observed_sources import _catalogue_csv
 
 
@@ -27,6 +28,12 @@ def test_ghcnh_quality_is_source_aware_and_missing_reports_remain_visible(
         ("1", "999", 55.0),
         ("9", "343", 55.0),
         ("", "343", -999.9),
+        # WMO world records bound air temperature; ISD's storage range does not.
+        ("5", "343", 56.7),
+        ("5", "343", 56.8),
+        ("5", "343", 61.0),
+        ("5", "343", -89.2),
+        ("5", "343", -89.3),
     ]
     path = tmp_path / "station.parquet"
     pq.write_table(
@@ -49,7 +56,7 @@ def test_ghcnh_quality_is_source_aware_and_missing_reports_remain_visible(
     rows = list(ghcnh_rows(path, "TEST0000001", 2020))
     assert len(rows) == len(flags)
     valid = [row["value"] for row in rows if row["value"] is not None]
-    assert valid == [-2.2, 3.4, 4.1, -3.0, 2.0]
+    assert valid == [-2.2, 3.4, 4.1, -3.0, 2.0, 56.7, -89.2]
     assert all(row["failure"] for row in rows if row["value"] is None)
 
 
@@ -57,9 +64,22 @@ def test_isd_tenths_celsius_quality_and_missing_sentinels(tmp_path: Path) -> Non
     path = tmp_path / "station.csv"
     path.write_text(
         'STATION,DATE,LATITUDE,LONGITUDE,TMP\n00701800001,2020-01-01T00:00:00,41.96,-87.93,"-0123,1"\n00701800001,2020-01-01T01:00:00,41.96,-87.93,"+0010,5"\n00701800001,2020-01-01T02:00:00,41.96,-87.93,"+9999,1"\n00701800001,2020-01-01T03:00:00,41.96,-87.93,"+0200,9"\n'
+        + "".join(
+            f'00701800001,2020-01-01T{hour:02d}:00:00,41.96,-87.93,"{tmp},5"\n'
+            for hour, tmp in ((4, "+0567"), (5, "+0610"), (6, "-0892"), (7, "-0893"))
+        )
     )
     rows = list(isd_rows(path, "00701800001", 2020))
-    assert [row["value"] for row in rows] == [-12.3, 1.0, None, None]
+    assert [row["value"] for row in rows] == [
+        -12.3,
+        1.0,
+        None,
+        None,
+        56.7,
+        None,
+        -89.2,
+        None,
+    ]
     assert all(row["station_id"] == "00701800001" for row in rows)
 
 
@@ -124,3 +144,32 @@ def test_missing_native_columns_and_unrequested_station_fail_clearly(
     )
     with pytest.raises(ValueError, match="unrequested station"):
         list(isd_rows(csv, "00701800001", 2020))
+
+
+def test_eccc_accumulated_and_uncertain_precipitation_is_not_a_daily_amount() -> None:
+    def day(number: int, **values: object) -> dict[str, object]:
+        return {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [-79.4, 43.7]},
+            "properties": {
+                "CLIMATE_IDENTIFIER": "6158355",
+                "LOCAL_DATE": f"2020-01-{number:02d} 00:00:00",
+                **values,
+            },
+        }
+
+    features = [
+        day(1, TOTAL_PRECIPITATION=41.7, TOTAL_PRECIPITATION_FLAG="A"),
+        day(2, TOTAL_RAIN=11.4, TOTAL_RAIN_FLAG="F"),
+        day(3, TOTAL_SNOW=0, TOTAL_SNOW_FLAG="C"),
+        day(4, TOTAL_PRECIPITATION=0, TOTAL_PRECIPITATION_FLAG="L"),
+        day(5, TOTAL_PRECIPITATION=0, TOTAL_PRECIPITATION_FLAG="T"),
+        day(6, TOTAL_PRECIPITATION=3.2, TOTAL_PRECIPITATION_FLAG="E"),
+        day(7, MAX_TEMPERATURE=21.5, MAX_TEMPERATURE_FLAG="E"),
+    ]
+    rows = eccc_rows({"type": "FeatureCollection", "features": features}, ["6158355"])
+    assert [row["value"] for row in rows] == [None, None, None, None, 0.0, 3.2, 21.5]
+    failures = [cast(dict[str, str], row["failure"]) for row in rows[:4]]
+    assert [failure["code"] for failure in failures] == ["source_no_data"] * 4
+    assert "accumulated over more than one day" in failures[0]["message"]
+    assert all(row["failure"] is None for row in rows[4:])
