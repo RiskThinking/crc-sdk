@@ -240,6 +240,34 @@ def test_loss_parquet_roundtrip_and_json_schema(
     _assert_schema({"metadata": json.loads(reopened.metadata.to_json()), "rows": rows})
 
 
+def test_fresh_loss_result_snapshots_mutable_arrays(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    simulate = cf.simulate_annual_losses
+    buffers: list[numpy.typing.NDArray[numpy.float64]] = []
+
+    def mutable_simulation(*args: Any, **kwargs: Any) -> cf.AnnualLossSimulation:
+        sample = simulate(*args, **kwargs)
+        assert sample.components is not None
+        totals = sample.totals.copy()
+        components = {key: values.copy() for key, values in sample.components.items()}
+        buffers.extend([totals, *components.values()])
+        object.__setattr__(sample, "totals", totals)
+        object.__setattr__(sample, "components", components)
+        return sample
+
+    monkeypatch.setattr(cf, "simulate_annual_losses", mutable_simulation)
+    result = _sample(include_components=True)
+    assert result.components is not None
+    for values in (result.totals, *result.components.values()):
+        with pytest.raises(ValueError, match="WRITEABLE"):
+            values.setflags(write=True)
+    summary = result.summary()
+    for buffer in buffers:
+        buffer.fill(42)
+    assert result.summary() == summary
+
+
 def test_run_identity_and_paired_reopened_comparison(tmp_path: Path) -> None:
     baseline = _sample()
     augmented = _sample(include_components=True, retrieved_day=2)

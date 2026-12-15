@@ -502,6 +502,10 @@ class LossComparison:
 
 
 def _readonly(values: FloatArray) -> FloatArray:
+    # Framework arrays can already use immutable bytes. A read-only view of
+    # mutable storage still needs a snapshot before we checksum it.
+    if isinstance(values.base, bytes):
+        return values
     return numpy.frombuffer(values.tobytes(), dtype=numpy.float64)
 
 
@@ -654,9 +658,12 @@ def make_loss_result(
         dependence is not None and simulation.perils != tuple(sorted(peril_inputs))
     ):
         raise ValueError("Loss run provenance disagrees with the simulated perils")
+    totals = _readonly(simulation.totals)
     components = simulation.components
     if components is not None:
-        components = MappingProxyType(dict(sorted(components.items())))
+        components = MappingProxyType(
+            {key: _readonly(values) for key, values in sorted(components.items())}
+        )
     count = 0 if components is None else len(components)
     repair = simulation.correlation_repair
     metadata = _metadata_from_document(
@@ -690,14 +697,14 @@ def make_loss_result(
                 "maximum_change": repair.maximum_change,
             },
             "component_count": count,
-            "totals_sha256": _sha256(_wire_bytes(simulation.totals)),
+            "totals_sha256": _sha256(_wire_bytes(totals)),
             "components_sha256": None
             if components is None
-            else _component_checksum(components, len(simulation.totals)),
+            else _component_checksum(components, len(totals)),
         },
         new=True,
     )
-    return _result(metadata, simulation.totals, components)
+    return _result(metadata, totals, components)
 
 
 def _schema(component_count: int) -> pa.Schema:

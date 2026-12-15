@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import crc_framework as cf
 import duckdb
@@ -33,6 +34,8 @@ from crc_sdk import (
     ValidationError,
     Variable,
 )
+from crc_sdk._evaluation_schema import _apply_response
+from crc_sdk._loss_inputs import _asset_order
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -262,6 +265,47 @@ def test_policy_columns_resolve_sql_once_and_report_nonfinite_terms() -> None:
     assert report.valid is False
     assert any("Invalid terms: 2" in d.message for d in report.diagnostics)
     assert sum(d.code == "loss_policy_terms" for d in report.diagnostics) == 2
+
+
+def test_perils_reuse_shared_evaluation_with_distinct_policy_columns() -> None:
+    assets = Assets(
+        {
+            "asset_id": ["one"],
+            "longitude": [0],
+            "latitude": [0],
+            "river_limit": [10],
+            "coastal_limit": [20],
+        },
+        columns=[],
+    )
+    evaluation = _evaluation(_hazard(), assets)
+    runs = [
+        LossRun(
+            evaluation,
+            peril=peril,
+            damage_response="ground-up",
+            policy=replace(_POLICY, limit=f"{peril}_limit"),
+            spec=_SPEC,
+            include_components=True,
+        )
+        for peril in ("river", "coastal")
+    ]
+    combined = LossRun.separate_perils(
+        runs, dependence=cf.PerilDependence.independent()
+    )
+    with patch("crc_sdk._evaluation._apply_response", wraps=_apply_response) as apply:
+        result = combined.read()
+    assert apply.call_count == 3  # One asset, three probability knots.
+    assert result.components is not None
+    assert result.components["river"].max() == 10
+    assert result.components["coastal"].max() == 20
+
+
+def test_loss_asset_order_distinguishes_numeric_and_text_ids() -> None:
+    ids: list[int | str] = [1, "1", "10", 2]
+    assert (
+        sorted(ids, key=_asset_order) == sorted(reversed(ids), key=_asset_order) == ids
+    )
 
 
 def test_loss_fingerprints_are_ordered_and_include_hazard_under_zero_damage() -> None:
