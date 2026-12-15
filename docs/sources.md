@@ -186,7 +186,9 @@ two variables, the agency's maximum sustained wind (`<agency>_WIND`, knots) and
 minimum central pressure (`<agency>_PRES`, hPa). A reported point without a
 wind or pressure value remains a row with `source_no_data`. Other NOAA columns,
 such as `NAME`, `NATURE`, `USA_SSHS`, wind radii, `USA_RMW` and `USA_ROCI`, are
-not returned; join NOAA's `SID` to the result's `group_id` to add them.
+not returned. To add them, join NOAA's `SID` and `ISO_TIME` to the result's
+`group_id` and `time`. `SID` alone names a whole storm, and the result writes
+`ISO_TIME` with `T` in place of the space (`2005-08-29T12:00:00`).
 `WMO` has no position of its own: its points are those with a responsible
 agency in `WMO_AGENCY`, at the file's combined `LAT`/`LON`.
 

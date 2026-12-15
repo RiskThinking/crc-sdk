@@ -447,7 +447,8 @@ to `select(...)`.
 returns two variables of the chosen agency, its maximum sustained wind and
 minimum central pressure. Storm names, natures, categories, wind radii, RMW,
 ROCI and POCI are not returned. To use them, read NOAA's CSV and join its `SID`
-column to the result's `group_id`.
+and `ISO_TIME` columns to the result's `group_id` and `time`, writing
+`ISO_TIME` with `T` in place of the space. `SID` alone names a whole storm.
 
 A 0.x CRC Open hazard name becomes the variable ID `crc:<name>`: `"hot_days"` is
 `"crc:hot_days"`. Common ones also have enum members, for example
