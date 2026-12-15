@@ -632,6 +632,13 @@ def _catalogue(
             )
             sources.extend(identities)
         stations, resources = tuple(stations_list), tuple(sources)
+    # A complete catalogue without stations is a publisher failure, not an unknown
+    # station. Per-station and area queries can legitimately return nothing.
+    listing = provider in ("ghcnh", "isd", "noaa_water", "noaa_slr") or (
+        state.stations is None and state.area is None
+    )
+    if listing and not stations:
+        raise ValueError(f"The {provider} station catalogue lists no stations")
     return _select_stations(provider, stations, state), resources
 
 

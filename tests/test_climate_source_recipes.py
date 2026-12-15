@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import warnings
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
@@ -215,7 +216,11 @@ def test_threaded_zarr_chunks_keep_request_order_past_zarr_concurrency(
     group = zarr.open_group(path, mode="w", zarr_format=zarr_format)
     # Many more chunks than zarr's default async.concurrency of 10.
     group.create_array("a", data=np.arange(48 * 2.0).reshape(48, 2), chunks=(1, 2))
-    zarr.consolidate_metadata(path, zarr_format=zarr_format)
+    with warnings.catch_warnings():
+        # Consolidated metadata is a zarr-python extension for format 3; the
+        # public ARCO stores this test stands for publish it.
+        warnings.filterwarnings("ignore", "Consolidated metadata", UserWarning)
+        zarr.consolidate_metadata(path, zarr_format=zarr_format)
     download = _source_io._download
     jitter = random.Random(0)
 

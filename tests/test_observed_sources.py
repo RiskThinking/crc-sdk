@@ -1848,3 +1848,19 @@ def test_a_preview_leaves_no_station_year_acquisition_running(
     )
     assert preview.table.num_rows == 1
     assert running == 0
+
+
+def test_empty_station_catalogue_is_not_reported_as_unknown_stations(
+    transport: NativeTransport, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def header_only(uri: str, path: Path) -> int:
+        if urlsplit(uri).path.endswith("isd-history.csv"):
+            path.write_bytes(
+                b'"USAF","WBAN","STATION NAME","LAT","LON","BEGIN","END"\n'
+            )
+            return 200
+        return transport(uri, path)
+
+    monkeypatch.setattr(_source_io, "_download", header_only)
+    with pytest.raises(ValueError, match="isd station catalogue lists no stations"):
+        ISD().select(stations="12345678901", time=_year()).observations().read()

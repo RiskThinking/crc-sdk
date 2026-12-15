@@ -2,6 +2,15 @@
 
 [Docs index](README.md)
 
+## Unreleased
+
+- `ECCCDaily` temperatures outside the WMO world records, −89.2 °C to 56.7 °C,
+  are missing with `source_no_data`, as GHCNh and ISD temperatures already are.
+  [Sources](sources.md)
+- A station source whose complete catalogue lists no stations now raises
+  "station catalogue lists no stations" instead of reporting the requested
+  station IDs as unknown.
+
 ## 1.3.0a3
 
 Third prerelease of 1.3.0. It requires `crc-framework>=1.3.0a1,<2` and is
