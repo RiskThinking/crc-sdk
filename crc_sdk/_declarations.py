@@ -8,6 +8,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from types import MappingProxyType
 from typing import TypeAlias, TypeVar, cast
 from urllib.parse import unquote
@@ -284,22 +285,7 @@ class Period:
         end: int | None = None,
         calendar: Calendar | None = None,
     ) -> Period:
-        result = object.__new__(cls)
-        definition: dict[str, ScientificValue] = {"kind": kind.value}
-        if kind is PeriodKind.WINDOW:
-            definition.update(start=start, end=end)
-            if calendar is not None:
-                definition["calendar"] = calendar.value
-        identifier = "period:" + hashlib.sha256(_json(definition).encode()).hexdigest()
-        for name, value in (
-            ("id", identifier),
-            ("kind", kind),
-            ("start", start),
-            ("end", end),
-            ("calendar", calendar),
-        ):
-            object.__setattr__(result, name, value)
-        return result
+        return _period_instance(kind, start, end, calendar)
 
     @classmethod
     def window(
@@ -330,6 +316,34 @@ class Period:
         return result
 
 
+# A period is immutable and identified by its definition, so equal periods
+# share one instance. Release indexes repeat a few periods across thousands of
+# series, and each new instance would hash its definition again.
+@lru_cache(maxsize=4096)
+def _period_instance(
+    kind: PeriodKind,
+    start: int | None,
+    end: int | None,
+    calendar: Calendar | None,
+) -> Period:
+    result = object.__new__(Period)
+    definition: dict[str, ScientificValue] = {"kind": kind.value}
+    if kind is PeriodKind.WINDOW:
+        definition.update(start=start, end=end)
+        if calendar is not None:
+            definition["calendar"] = calendar.value
+    identifier = "period:" + hashlib.sha256(_json(definition).encode()).hexdigest()
+    for name, value in (
+        ("id", identifier),
+        ("kind", kind),
+        ("start", start),
+        ("end", end),
+        ("calendar", calendar),
+    ):
+        object.__setattr__(result, name, value)
+    return result
+
+
 @dataclass(frozen=True, init=False)
 class Probability:
     kind: ProbabilityKind
@@ -344,10 +358,7 @@ class Probability:
     def _create(
         cls, kind: ProbabilityKind, tail: crc_framework.Tail | None = None
     ) -> Probability:
-        result = object.__new__(cls)
-        object.__setattr__(result, "kind", kind)
-        object.__setattr__(result, "tail", tail)
-        return result
+        return _probability_instance(kind, tail)
 
     @classmethod
     def annual(cls, *, tail: crc_framework.Tail) -> Probability:
@@ -597,6 +608,16 @@ def _scenario(document: object) -> Scenario:
         schema=cast(Mapping[str, ScientificValue] | None, value.get("schema")),
         label=cast(str | None, value.get("label")),
     )
+
+
+@lru_cache(maxsize=64)
+def _probability_instance(
+    kind: ProbabilityKind, tail: crc_framework.Tail | None
+) -> Probability:
+    result = object.__new__(Probability)
+    object.__setattr__(result, "kind", kind)
+    object.__setattr__(result, "tail", tail)
+    return result
 
 
 def _period(document: object) -> Period:

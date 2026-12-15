@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import urllib.parse
 from collections.abc import Iterable, Iterator, Mapping
@@ -115,11 +114,9 @@ class ReleaseDataset:
         if not self._parsed:
             # A malformed entry is source data, as when the index was parsed whole.
             with native_data(source="crc-open"):
-                self._parsed.append(
-                    DatasetMetadata.from_json(
-                        json.dumps(self._document, allow_nan=False)
-                    )
-                )
+                # The index was decoded with duplicate-field and non-finite
+                # checks, so its document is parsed without another JSON trip.
+                self._parsed.append(DatasetMetadata._from_document(self._document))
         return self._parsed[0]
 
     def declares(self, variables: Iterable[object]) -> bool:

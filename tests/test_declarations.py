@@ -79,6 +79,20 @@ def test_period_ids_cannot_be_forged_or_window_facts_added_to_unknown() -> None:
         _period(payload)
 
 
+def test_equal_periods_and_probabilities_share_one_immutable_instance() -> None:
+    window = Period.window(2045, 2054)
+    assert Period.window(2045, 2054) is window
+    assert _period(window._document()) is window
+    assert Period.window(2045, 2054, calendar=Calendar.DAYS_360) is not window
+    assert Period.window(2045, 2054, calendar=Calendar.DAYS_360) != window
+    assert Period.timeless() is Period.timeless()
+    annual = Probability.annual(tail=crc_framework.Tail.UPPER)
+    assert Probability.annual(tail=crc_framework.Tail.UPPER) is annual
+    assert Probability.annual(tail=crc_framework.Tail.LOWER) != annual
+    with pytest.raises(FrozenInstanceError):
+        window.start = 2046  # type: ignore[misc]
+
+
 def test_probability_requires_an_explicit_annual_tail() -> None:
     annual = Probability.annual(tail=crc_framework.Tail.UPPER)
     assert annual.kind is ProbabilityKind.ANNUAL
