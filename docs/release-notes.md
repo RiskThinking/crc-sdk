@@ -2,6 +2,16 @@
 
 [Docs index](README.md)
 
+## 1.3.0a2
+
+Second prerelease of 1.3.0. It requires `crc-framework>=1.3.0a1,<2` and is
+tested with crc-framework 1.3.0a6. Interfaces and formats are unchanged from
+1.3.0a1.
+
+- The first `CRCOpen().inspect()` in a process parses the release index
+  without re-encoding each entry and builds each distinct period once. On the
+  current release it takes about 1.9 s instead of 2.9 s.
+
 ## 1.3.0a1
 
 First prerelease of 1.3.0, which adds annual insured losses. It requires
