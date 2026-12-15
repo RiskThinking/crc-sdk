@@ -48,7 +48,9 @@ _ANNUAL = Probability.annual(tail=cf.Tail.UPPER)
 _POLICY = PolicyColumns(
     total_insured_value=100.0, currency="USD", valuation_basis="replacement"
 )
-_SPEC = cf.AnnualLossSpec(trials=10, damage_cv=0.0)
+_SPEC = cf.AnnualLossSpec(
+    trials=10, secondary_uncertainty=cf.SecondaryUncertainty.beta(0.0)
+)
 
 
 def _hazard(

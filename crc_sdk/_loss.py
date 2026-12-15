@@ -6,7 +6,7 @@ import operator
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from types import TracebackType
-from typing import Self
+from typing import NotRequired, Self, TypedDict
 
 import crc_framework as cf
 import numpy as np
@@ -36,6 +36,13 @@ from ._loss_inputs import (
 )
 from ._runtime import LocalPath, Runtime, _memory_bytes
 from ._terminals import _publication_path
+
+
+class _SimulationOptions(TypedDict):
+    spec: cf.AnnualLossSpec
+    secondary_stream: int
+    include_components: bool
+    memory_limit: NotRequired[int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,27 +342,24 @@ class LossExecution:
         trials = recipe._spec.trials
         self._scope.emit(Stage.EVALUATION, 0, trials)
         memory_limit = _memory_bytes(self._scope.runtime.memory_limit)
-        limits = {} if memory_limit is None else {"memory_limit": memory_limit}
-        spec = recipe._spec
-        stream = recipe._secondary_stream
-        components = recipe._include_components
+        options = _SimulationOptions(
+            spec=recipe._spec,
+            secondary_stream=recipe._secondary_stream,
+            include_components=recipe._include_components,
+        )
+        if memory_limit is not None:
+            options["memory_limit"] = memory_limit
         try:
             if recipe._dependence is None:
                 simulation = cf.simulate_annual_losses(
                     first.interests,
-                    spec=spec,
-                    secondary_stream=stream,
-                    include_components=components,
-                    **limits,
+                    **options,
                 )
             else:
                 simulation = cf.simulate_separate_peril_losses(
                     {peril: resolved.interests for peril, resolved in inputs.items()},
                     dependence=recipe._dependence,
-                    spec=spec,
-                    secondary_stream=stream,
-                    include_components=components,
-                    **limits,
+                    **options,
                 )
         except ValueError as error:
             diagnostic = ExecutionDiagnostic(

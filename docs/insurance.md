@@ -21,7 +21,7 @@ interests and vulnerability curve. The amounts are in USD with fixed
 replacement values and deductibles across both windows.
 
 ```python
-from crc_framework import AnnualLossSpec, DepthAboveGround, Impact, LengthUnit, Ratio, RatioUnit, Tail
+from crc_framework import AnnualLossSpec, DepthAboveGround, Impact, LengthUnit, Ratio, RatioUnit, SecondaryUncertainty, Tail
 from crc_sdk import Assets, Dataset, LossArtifact, LossRun, Period, PolicyColumns, Probability, Variable
 
 insured_values = "replacement_value"
@@ -107,8 +107,17 @@ includes the simulation and keeps the sample ready for `read()` and `write()`
 in that scope. Local Parquet publication is atomic, and overwriting requires
 `overwrite=True`.
 
+The framework defaults to `SecondaryUncertainty.beta(0.3)`. Use
+`SecondaryUncertainty.beta(0)` to disable secondary damage variation, or
+`SecondaryUncertainty.lognormal(0.4, upper=0.8)` to cap the resulting damage
+ratio at 0.8. Paired runs must use the same model and parameters.
+
 ```python
-spec = AnnualLossSpec(trials=400, seed=20261027)
+spec = AnnualLossSpec(
+    trials=400,
+    seed=20261027,
+    secondary_uncertainty=SecondaryUncertainty.beta(0.3),
+)
 peril = "river_flood"
 baseline_run = LossRun(
     baseline_damage,

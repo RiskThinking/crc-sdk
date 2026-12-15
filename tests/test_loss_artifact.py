@@ -49,6 +49,7 @@ def _sample(
     include_components: bool = False,
     currency: str = "EUR",
     trials: int = 15,
+    uncertainty: cf.SecondaryUncertainty = cf.SecondaryUncertainty.beta(0),
     vulnerability: str = "c",
     retrieved_day: int = 1,
     dependence: cf.PerilDependence | None = None,
@@ -120,7 +121,7 @@ def _sample(
             }
         ],
     }
-    spec = cf.AnnualLossSpec(trials=trials, damage_cv=0)
+    spec = cf.AnnualLossSpec(trials=trials, secondary_uncertainty=uncertainty)
     book = _digest("a")
     flood = _LossInputs(
         interests=interests,
@@ -238,6 +239,25 @@ def test_loss_parquet_roundtrip_and_json_schema(
         assert actual.components is None
     rows = pq.read_table(path).to_pylist()
     _assert_schema({"metadata": json.loads(reopened.metadata.to_json()), "rows": rows})
+
+
+def test_lognormal_uncertainty_roundtrip_and_pairing(tmp_path: Path) -> None:
+    model = cf.SecondaryUncertainty.lognormal(0.4, upper=0.8)
+    result = _sample(uncertainty=model)
+    path = tmp_path / "lognormal.parquet"
+    write_loss_artifact(path, result)
+    reopened = LossArtifact.open(path).read()
+    assert reopened.metadata.spec.secondary_uncertainty == model
+    metadata = json.loads(reopened.metadata.to_json())
+    assert metadata["spec"]["secondary_uncertainty"] == {
+        "kind": "lognormal",
+        "sigma": 0.4,
+        "upper": 0.8,
+    }
+    _assert_schema({"metadata": metadata, "rows": pq.read_table(path).to_pylist()})
+    baseline = _sample(stream=1)
+    with pytest.raises(ValueError, match="spec"):
+        reopened.compare(baseline)
 
 
 def test_fresh_loss_result_snapshots_mutable_arrays(
