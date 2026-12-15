@@ -2,12 +2,20 @@
 
 [Docs index](README.md)
 
-## Unreleased
+## 1.3.0a1
+
+First prerelease of 1.3.0, which adds annual insured losses. It requires
+`crc-framework>=1.3.0a1,<2` and is tested with crc-framework 1.3.0a6. Install
+it with `python -m pip install --upgrade --pre crc-sdk`. Interfaces may still
+change before 1.3.0. The new `annual-loss` format is `1.0`; other formats keep
+their versions.
 
 - Simulate annual insured losses from named damage responses and policy terms.
   Combine separately insured perils with explicit dependence, compare paired
-  climate runs, and recompute metrics on saved samples. Annual loss artifacts
-  use format `1.0`. Requires crc-framework 1.3. [Annual insured loss](insurance.md)
+  climate runs, and recompute metrics on saved samples. [Annual insured loss](insurance.md)
+- With crc-framework 1.3.0a6, repeated `CRCOpen().inspect()` calls in one
+  process take about 0.4 s instead of 2.5 s, and the first call about 2.9 s
+  instead of 5.3 s.
 
 ## 1.2.0
 
