@@ -199,6 +199,15 @@ ECCC_FIELDS = {
     "SNOW_ON_GROUND": "eccc:snow_depth",
     "SPEED_MAX_GUST": "eccc:daily_maximum_wind_gust",
 }
+_ECCC_PRECIPITATION = {"TOTAL_PRECIPITATION", "TOTAL_RAIN", "TOTAL_SNOW"}
+# ECCC daily data flags whose amount is not the day's measured amount. A and F
+# values total several days; C and L days are published as 0.
+_ECCC_UNMEASURED_DAY = {
+    "A": "the amount is accumulated over more than one day",
+    "F": "the amount is accumulated over more than one day and estimated",
+    "C": "precipitation occurred but its amount is uncertain",
+    "L": "precipitation may or may not have occurred",
+}
 
 
 def eccc_rows(payload: object, stations: Sequence[str]) -> list[dict[str, object]]:
@@ -221,6 +230,9 @@ def eccc_rows(payload: object, stations: Sequence[str]) -> list[dict[str, object
         lon, lat = feature_coordinates(feature)
         for field, variable in ECCC_FIELDS.items():
             if field in p:
+                value = number(p.get(field), field, missing=True)
+                flag = p.get(f"{field}_FLAG")
+                rejected = field in _ECCC_PRECIPITATION and flag in _ECCC_UNMEASURED_DAY
                 result.append(
                     observed_record(
                         variable,
@@ -228,7 +240,13 @@ def eccc_rows(payload: object, stations: Sequence[str]) -> list[dict[str, object
                         lon,
                         lat,
                         when,
-                        number(p.get(field), field, missing=True),
+                        None if rejected else value,
+                        missing_reason=(
+                            f"ECCC flags this amount {flag!r}: "
+                            f"{_ECCC_UNMEASURED_DAY[cast(str, flag)]}."
+                            if rejected
+                            else "The source reports no valid observation."
+                        ),
                     )
                 )
     return result
@@ -315,6 +333,11 @@ def noaa_projection_rows(
     return result
 
 
+# WMO's archive of weather and climate extremes: -89.2 °C at Vostok (1983) and
+# 56.7 °C at Furnace Creek (1913). ISD's format limits (-93.2 to +61.8 °C) bound
+# what a report can store, not what air temperature can be.
+_AIR_TEMPERATURE_MINIMUM = -89.2
+_AIR_TEMPERATURE_MAXIMUM = 56.7
 _ISD_ACCEPTED = {"1", "5"}
 _GHCN_ACCEPTED = {"", "1", "5"}
 _GHCN_ISD_SOURCES = {"313", "314", "315", "322", "335", "343", "344", "346"}
@@ -357,7 +380,9 @@ def isd_rows(
             valid = (
                 len(pieces) == 2
                 and pieces[1] in _ISD_ACCEPTED
-                and -932 <= temperature <= 618
+                and _AIR_TEMPERATURE_MINIMUM
+                <= temperature / 10
+                <= _AIR_TEMPERATURE_MAXIMUM
             )
             rank = (
                 0 if valid else 1,
@@ -429,7 +454,9 @@ def ghcnh_rows(path: Path, station: str, year: int) -> Iterator[dict[str, object
                         and origin in _GHCN_ISD_SOURCES
                     )
                     and temperature is not None
-                    and -93.2 <= temperature <= 61.8
+                    and _AIR_TEMPERATURE_MINIMUM
+                    <= temperature
+                    <= _AIR_TEMPERATURE_MAXIMUM
                 )
                 yield observed_record(
                     "noaa:hourly_air_temperature",

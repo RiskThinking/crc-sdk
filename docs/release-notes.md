@@ -2,6 +2,16 @@
 
 [Docs index](README.md)
 
+## Unreleased
+
+- GHCNh and ISD accept air temperatures within the WMO world records, −89.2 °C
+  to 56.7 °C, instead of ISD's storage range of −93.2 °C to 61.8 °C. Reports
+  outside the records are missing with `source_no_data`. [Sources](sources.md)
+- `ECCCDaily` no longer returns precipitation, rain or snowfall amounts that
+  ECCC flags as accumulated over several days (`A`, `F`), uncertain (`C`) or
+  possibly absent (`L`) as daily amounts. They are missing with
+  `source_no_data` and the flag in the message. [Sources](sources.md)
+
 ## 1.3.0a2
 
 Second prerelease of 1.3.0. It requires `crc-framework>=1.3.0a1,<2` and is

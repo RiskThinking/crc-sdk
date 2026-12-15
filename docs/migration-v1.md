@@ -438,10 +438,16 @@ to `select(...)`.
 | `HazardDataset.ghcnh()`, `GHCNhPlan` | `GHCNh()` |
 | `HazardDataset.eccc_idf(...)`, `ECCCIDFPlan` | `ECCCIDF(duration=..., province=...)` |
 | `ECCCDailyPlan`, `HYDATDailyPlan`, `USGSStreamflowPlan` | `ECCCDaily`, `HYDAT`, `USGS` |
-| `CHIRPSMonthlyPlan`, `IBTrACSPlan` | `CHIRPS`, `IBTrACS(agency=...)` |
+| `CHIRPSMonthlyPlan`, `IBTrACSPlan` | `CHIRPS`, `IBTrACS(agency=...)` (wind and pressure only; see note below) |
 | `NOAASeaLevelPlan`, `NOAAExtremeWaterLevelPlan` | `NOAASeaLevel`, `NOAAWaterLevels` |
 | `AgriculturalLayer` | `USDACropland`, `FieldsOfTheWorld` |
 | `OSClimateProvider`, `HazardDataset.from_zarr` | Removed |
+
+`IBTrACSPlan` returned NOAA's columns under their original names. `IBTrACS`
+returns two variables of the chosen agency, its maximum sustained wind and
+minimum central pressure. Storm names, natures, categories, wind radii, RMW,
+ROCI and POCI are not returned. To use them, read NOAA's CSV and join its `SID`
+column to the result's `group_id`.
 
 A 0.x CRC Open hazard name becomes the variable ID `crc:<name>`: `"hot_days"` is
 `"crc:hot_days"`. Common ones also have enum members, for example
