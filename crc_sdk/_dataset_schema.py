@@ -841,8 +841,13 @@ class DatasetMetadata:
 
     @classmethod
     def from_json(cls, text: str) -> DatasetMetadata:
+        return cls._from_document(_load(text))
+
+    @classmethod
+    def _from_document(cls, document: object) -> DatasetMetadata:
+        """Parse a document already decoded with duplicate and non-finite checks."""
         v = _object(
-            _load(text),
+            document,
             {"schema_version", "spec", "spatial", "report", "provenance"},
             {"source"},
         )
