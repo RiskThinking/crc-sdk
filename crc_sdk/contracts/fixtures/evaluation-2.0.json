@@ -223,7 +223,7 @@
               "asset_positions": [
                 0
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -284,9 +284,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -323,9 +323,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -407,7 +407,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null
@@ -422,7 +422,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null
@@ -910,7 +910,7 @@
               "asset_positions": [
                 0
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -971,9 +971,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -1010,9 +1010,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -1072,7 +1072,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null,
@@ -1091,7 +1091,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null,
@@ -2130,7 +2130,7 @@
               "asset_positions": [
                 0
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -2191,9 +2191,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -2230,9 +2230,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -2292,7 +2292,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null,
@@ -2311,7 +2311,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null,
@@ -2417,7 +2417,7 @@
               "asset_positions": [
                 0
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -2478,9 +2478,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -2517,9 +2517,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -2575,7 +2575,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null,
@@ -2594,7 +2594,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null,
@@ -2700,7 +2700,7 @@
               "asset_positions": [
                 0
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -2761,9 +2761,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -2800,9 +2800,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -2862,7 +2862,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null,
@@ -2881,7 +2881,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null,
@@ -3522,7 +3522,7 @@
               "asset_positions": [
                 0
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -3583,9 +3583,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -3622,9 +3622,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -3706,7 +3706,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null
@@ -3884,9 +3884,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -3923,9 +3923,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -4007,7 +4007,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null
@@ -4022,7 +4022,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null
@@ -4124,7 +4124,7 @@
               "asset_positions": [
                 1
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -4185,9 +4185,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -4224,9 +4224,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -4308,7 +4308,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null
@@ -4323,7 +4323,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null
@@ -4422,7 +4422,7 @@
           },
           "resolutions": [
             {
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -4483,9 +4483,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -4522,9 +4522,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -4606,7 +4606,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null
@@ -4621,7 +4621,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null
@@ -4723,7 +4723,7 @@
               "asset_positions": [
                 0
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -4784,9 +4784,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -4823,9 +4823,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -4907,7 +4907,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null
@@ -4922,7 +4922,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null
@@ -5024,7 +5024,7 @@
               "asset_positions": [
                 0
               ],
-              "id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+              "id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
               "impact": {
                 "input": {
                   "kind": "depth_above_ground",
@@ -5085,9 +5085,9 @@
                   },
                   "model": {
                     "id": "crc:inundation",
-                    "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                    "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                     "schema_version": "2.0",
-                    "version": "2026.10.1"
+                    "version": "2026.12.1"
                   }
                 },
                 "schema_version": "2.0"
@@ -5124,9 +5124,9 @@
               },
               "model": {
                 "id": "crc:inundation",
-                "manifest_sha256": "sha256:4d1766b7cc617819c444ea7914ef609aecd0c7e27b798dac647a39867d30c827",
+                "manifest_sha256": "sha256:50a05e9a7cac6b8388cd39b08cd5d8886e9530a3ef14c76bc36f959b77c594f7",
                 "schema_version": "2.0",
-                "version": "2026.10.1"
+                "version": "2026.12.1"
               },
               "name": "damage",
               "variable_id": "project:depth"
@@ -5208,7 +5208,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 100.0,
             "value": 0.5200000047683716,
             "failure": null
@@ -5223,7 +5223,7 @@
             "support_id": "site",
             "distance_metres": null,
             "response_id": "damage",
-            "resolution_id": "sha256:0187ee6928707c2a4aebc533d829c637f85df6f8335612b8fd03f870b451e5c4",
+            "resolution_id": "sha256:0d296eadc107f259281674e1aec9b2009992b009325736cd50af1bf52e6be754",
             "query_value": 10.0,
             "value": 0.3400000035762787,
             "failure": null
