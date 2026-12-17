@@ -2,64 +2,74 @@
 
 [Docs index](README.md)
 
-## 1.3.0a4
+## 1.3.0
 
-This alpha requires `crc-framework>=1.3.0a7,<2`. Replace
-`AnnualLossSpec(damage_cv=cv)` with
-`AnnualLossSpec(secondary_uncertainty=SecondaryUncertainty.beta(cv))` to
-reproduce the same draws with the same seed. Import both types from
-`crc_framework`.
+Annual insured losses, faster CRC Open inspection, and stricter station
+values. This release requires `crc-framework>=1.3,<2`. The new `annual-loss`
+format is `1.0`; dataset, evaluation and other artifact formats keep their
+versions.
 
-[Annual loss runs](insurance.md#simulate-save-and-compare) now record the
-beta or capped lognormal model and its parameters in the Annual Loss 1.0
-metadata. Regenerate loss files written by earlier alphas before reopening
-them with this version.
+### Annual insured loss
 
-- `ECCCDaily` temperatures outside the WMO world records, −89.2 °C to 56.7 °C,
-  are missing with `source_no_data`, as GHCNh and ISD temperatures already are.
-  [Sources](sources.md)
-- A station source whose complete catalogue lists no stations now raises
-  "station catalogue lists no stations" instead of reporting the requested
-  station IDs as unknown.
+- `LossRun` simulates annual insured losses for one peril from a named damage
+  response in an evaluation and `PolicyColumns` terms. The framework draws
+  correlated annual severities, varies damage around its mean with the
+  `AnnualLossSpec`'s `SecondaryUncertainty`, and applies the terms.
+  [Annual insured loss](insurance.md)
+- `LossRun.separate_perils` combines perils with their own coverage terms under
+  an explicit `PerilDependence`.
+- `LossResult.summary()` gives average annual loss, VaR, CVaR, return levels
+  and component contributions, and `future.compare(baseline)` pairs climate
+  runs on the same trials.
+- `LossArtifact` reopens a saved Annual Loss 1.0 sample, which records the
+  simulation specification, the secondary uncertainty model, source evidence
+  and the execution report, to recompute metrics without simulating again.
 
-## 1.3.0a3
+### Performance
 
-Third prerelease of 1.3.0. It requires `crc-framework>=1.3.0a1,<2` and is
-tested with crc-framework 1.3.0a6. Interfaces and formats are unchanged from
-1.3.0a2; station source values change as below.
+- The first `CRCOpen().inspect()` in a process takes about 1.9 s instead of
+  5.3 s, and repeated calls about 0.4 s instead of 2.5 s. The release index is
+  parsed without re-encoding each entry, each distinct period is built once,
+  and crc-framework 1.3 compares measurements faster.
 
-- GHCNh and ISD accept air temperatures within the WMO world records, −89.2 °C
-  to 56.7 °C, instead of ISD's storage range of −93.2 °C to 61.8 °C. Reports
-  outside the records are missing with `source_no_data`. [Sources](sources.md)
+### Sources
+
+- GHCNh, ISD and `ECCCDaily` accept air temperatures within the WMO world
+  records, −89.2 °C to 56.7 °C. Reports outside them are missing with
+  `source_no_data`. GHCNh and ISD previously accepted ISD's storage range of
+  −93.2 °C to 61.8 °C. [Sources](sources.md)
 - `ECCCDaily` no longer returns precipitation, rain or snowfall amounts that
   ECCC flags as accumulated over several days (`A`, `F`), uncertain (`C`) or
   possibly absent (`L`) as daily amounts. They are missing with
-  `source_no_data` and the flag in the message. [Sources](sources.md)
+  `source_no_data` and the flag in the message.
+- A station source whose complete catalogue lists no stations raises
+  "station catalogue lists no stations" instead of reporting the requested
+  station IDs as unknown.
+- NEX records the licence and attribution of the file it reads its calendar
+  from, as it already did for the data windows.
+- The sources guide explains how to join `IBTrACS` results to NOAA's columns
+  on storm and time, and that station sources run no temporal or neighbour
+  quality checks.
 
-## 1.3.0a2
+### Upgrading from 1.2
 
-Second prerelease of 1.3.0. It requires `crc-framework>=1.3.0a1,<2` and is
-tested with crc-framework 1.3.0a6. Interfaces and formats are unchanged from
-1.3.0a1.
-
-- The first `CRCOpen().inspect()` in a process parses the release index
-  without re-encoding each entry and builds each distinct period once. On the
-  current release it takes about 1.9 s instead of 2.9 s.
-
-## 1.3.0a1
-
-First prerelease of 1.3.0, which adds annual insured losses. It requires
-`crc-framework>=1.3.0a1,<2` and is tested with crc-framework 1.3.0a6. Install
-it with `python -m pip install --upgrade --pre crc-sdk`. Interfaces may still
-change before 1.3.0. The new `annual-loss` format is `1.0`; other formats keep
-their versions.
-
-- Simulate annual insured losses from named damage responses and policy terms.
-  Combine separately insured perils with explicit dependence, compare paired
-  climate runs, and recompute metrics on saved samples. [Annual insured loss](insurance.md)
-- With crc-framework 1.3.0a6, repeated `CRCOpen().inspect()` calls in one
-  process take about 0.4 s instead of 2.5 s, and the first call about 2.9 s
-  instead of 5.3 s.
+- **Saved evaluations with built-in models:** crc-framework 1.3 changes the
+  spei tables, so the built-in models move from version `2026.10.1` to
+  `2026.12.1`. An evaluation file written by 1.2 with any `Impact.builtin`
+  response no longer opens and fails with `registry_unavailable`, naming both
+  versions. Run the evaluation again. Built-in resolution IDs change; apart
+  from spei, the resolved values are the same. Evaluations with only custom
+  impacts are unaffected.
+  [Framework 1.3.0 release notes](https://github.com/RiskThinking/crc-framework-rs/blob/main/docs/releases.md#130)
+- **Changes that alter results:** spei now resolves for 151 countries that have
+  a national energy row but no water row, such as DEU, using the world water
+  value. Station temperatures outside the world records and flagged ECCC
+  amounts become missing. Skew-normal fits can reach a lower error, so their
+  parameters may differ slightly.
+- **Annual loss prereleases:** `AnnualLossSpec(damage_cv=cv)` from the 1.3
+  alphas is `AnnualLossSpec(secondary_uncertainty=SecondaryUncertainty.beta(cv))`,
+  with the same draws for the same seed. Regenerate loss files written by
+  1.3.0a1 to a3.
 
 ## 1.2.0
 

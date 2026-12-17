@@ -395,13 +395,17 @@ print(table.select(["response_id", "query_value", "value"]).to_pylist())
 ### Built-in models that cannot be bound to data
 
 In 1.0 only `COASTAL_FLOOD`, `RIVER_FLOOD`, `INUNDATION`, and
-`FIRE_WEATHER_INDEX` can be used in `.impact(...)`. The other built-in models
-(rainfall, wind, cyclone, frost, freeze-thaw, hot days, cooling degree days,
-SPEI, consecutive dry days) have calibration facts that are not yet published,
-such as the reference period, so the SDK rejects them with a `ValidationError`.
+`FIRE_WEATHER_INDEX` could be used in `.impact(...)`. Since 1.1, frost days,
+freeze-thaw cycles, maximum daily precipitation, cyclone wind, maximum daily
+wind, SPEI and cooling degree days also bind to data that declares their input
+facts exactly; the
+[framework measurements guide](https://github.com/RiskThinking/crc-framework-rs/blob/main/docs/measurements.md#published-models)
+lists them. `COOLING_DEGREE_DAYS_CROP_YIELD` and `CONSECUTIVE_DRY_DAYS` still
+have unpublished calibration facts, such as the reference period, and
+`HOT_DAYS` is retired, so the SDK rejects them.
 
-If you used one of these through `impacts.for_factor(...)`, you can still
-compute it numerically: evaluate the exposure, resolve the model with a
+If your data does not declare a model's input facts, you can still compute it
+numerically: evaluate the exposure, resolve the model with a
 concrete context, and apply it to the values yourself.
 
 ```python
