@@ -11,6 +11,7 @@ guide.
 | [Execution and persistence](execution.md) | Automatic graph execution, fitting, selection, previews, streaming, caching, and atomic writes |
 | [Evaluation](evaluation.md) | Asset matching, probability and return-period queries, named responses, and saved evaluations |
 | [Annual insured loss](insurance.md) | Policy columns, one-peril and multi-peril simulation, paired climate comparisons, and portable annual losses |
+| [Parametric covers](parametric.md) | Payouts on the hazard at each site, their premium, their performance against simulated losses, and their design for a goal and a budget |
 | [Sources and native evidence](sources.md) | Provider capabilities, discovery, temporal reductions, user evidence, and assets |
 | [Python interface contract](api-reference.md) | Canonical imports, ownership, and installed-package checks |
 | [DuckDB versions](duckdb.md) | Supported DuckDB versions, 2.x SQL changes, and staying on 1.x |

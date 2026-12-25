@@ -22,6 +22,8 @@ distributions, fitting specifications, measurements, units, and impacts.
 | Simulate annual insured losses | `LossRun` with a named damage response and `PolicyColumns` |
 | Combine separately insured perils | `LossRun.separate_perils()` with a framework `PerilDependence` |
 | Compare paired annual loss runs | `future.compare(baseline)` on `LossResult` |
+| Measure parametric covers against simulated losses | `LossResult.evaluate_covers` with `ParametricCover` and `Pricing` |
+| Design parametric covers for a goal and a budget | `LossResult.design_covers` with `FreeTerm`, `Objective`, `Budget` and `DesignScope` |
 | Inspect metadata | `inspect` |
 | Describe work without I/O | `explain` |
 | Collect or preview | `read(limit=None)` |
@@ -67,7 +69,8 @@ effective cache and resource settings without I/O.
 
 `LossRun.read()` returns immutable trial totals and optional component losses in a
 `LossResult`. Components are interests for one peril and perils for a combined
-run. `summary()` computes metrics from that sample, and `compare()`
+run. A single-peril run with `include_ranks=True` also returns `primary_ranks` and
+`hazard_values`. `summary()` computes metrics from that sample, and `compare()`
 pairs climate runs on their common primary trial stream. A `LossArtifact` can
 reopen the same sample for both operations. [Annual insured loss](insurance.md)
 

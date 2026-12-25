@@ -100,6 +100,10 @@ from ._observed_sources import (
     NOAASeaLevel,
     NOAAWaterLevels,
 )
+from ._parametric_cover import FreeTerm, ParametricCover, Pricing
+from ._parametric_design import Budget, DesignScope, Objective, ParametricDesign
+from ._parametric_payouts import PayoutKind
+from ._parametric_result import ParametricResult
 from ._recipes import CanonicalReader, Dataset, Samples
 from ._runtime import Cache, CacheMode, ProgressEvent, Runtime
 from ._table_input import (
@@ -116,6 +120,7 @@ __all__ = [
     "Assets",
     "BatchStream",
     "Bounds",
+    "Budget",
     "CHIRPS",
     "CMIP6",
     "CRCOpen",
@@ -139,6 +144,7 @@ __all__ = [
     "Dataset",
     "DatasetCollection",
     "DatasetMetadata",
+    "DesignScope",
     "Distance",
     "ECCCDaily",
     "ECCCIDF",
@@ -161,6 +167,7 @@ __all__ = [
     "FieldsOfTheWorld",
     "FitFailure",
     "FittingDiagnostic",
+    "FreeTerm",
     "GHCNh",
     "GeometryColumn",
     "HYDAT",
@@ -183,14 +190,20 @@ __all__ = [
     "NEX",
     "NOAASeaLevel",
     "NOAAWaterLevels",
+    "Objective",
     "ObservationTimeSelection",
     "Observations",
     "Operation",
+    "ParametricCover",
+    "ParametricDesign",
+    "ParametricResult",
+    "PayoutKind",
     "PerilLossEvidence",
     "Period",
     "PeriodKind",
     "PointColumns",
     "PolicyColumns",
+    "Pricing",
     "Probability",
     "ProbabilityKind",
     "ProgressEvent",

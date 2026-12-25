@@ -16,7 +16,8 @@ python -m pip install --upgrade crc-sdk
 
 Python 3.11 or later is required. H3 and geometry validation are part of the core
 package. Source-format extras are `raster`, `netcdf`, and `zarr`.
-Source readers import those dependencies only when needed.
+Source readers import those dependencies only when needed. The `parametric` extra
+adds a solver for designing parametric covers.
 
 DuckDB 1.4 through 2.x is supported. It only matters for your own SQL in
 `Assets.sql` and connections passed to `Runtime`:
@@ -81,6 +82,8 @@ scenario or period when your source establishes those facts. [Evaluation guide](
 - [Annual insured loss](docs/insurance.md): policy terms, one-peril and
   separately insured multi-peril simulation, paired climate comparisons, and
   saved loss samples.
+- [Parametric covers](docs/parametric.md): payouts on the hazard at each site,
+  measured against simulated losses.
 - [Python interface contract](docs/api-reference.md): canonical imports and
   installed-package enforcement.
 - [Development](docs/development.md): setup, checks, generated contracts, and

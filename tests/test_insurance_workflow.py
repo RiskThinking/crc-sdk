@@ -6,6 +6,7 @@ import csv
 from collections.abc import Sequence
 from hashlib import file_digest
 from pathlib import Path
+from typing import Any, cast
 from unittest.mock import patch
 
 import crc_framework as cf
@@ -83,6 +84,10 @@ def _recipe(
     future_scale: float = 2.0,
     ranks: Sequence[float] = _RANKS,
     tail_completion: cf.TailCompletion | None = None,
+    spec: cf.AnnualLossSpec = _SPEC,
+    include_ranks: bool = False,
+    hazard_completion: cf.TailCompletion | None = None,
+    impact: cf.Impact | None = None,
 ) -> LossRun:
     hazards = DatasetCollection(
         {
@@ -100,11 +105,15 @@ def _recipe(
         .probabilities(ranks)
         .impact(
             _DAMAGE,
-            cf.Impact.builtin(cf.BuiltinImpact.INUNDATION),
+            cf.Impact.builtin(cf.BuiltinImpact.INUNDATION)
+            if impact is None
+            else impact,
             variable=_VARIABLE,
             context=cf.InundationContext(
                 region=cf.FloodRegion.EUROPE, asset_type=cf.AssetType.RESIDENTIAL
-            ),
+            )
+            if impact is None
+            else None,
         )
     )
     return LossRun(
@@ -112,10 +121,12 @@ def _recipe(
         damage_response=_DAMAGE,
         peril=_PERIL,
         policy=policy,
-        spec=_SPEC,
+        spec=spec,
         tail_completion=tail_completion,
         secondary_stream=stream,
         include_components=components,
+        include_ranks=include_ranks,
+        hazard_completion=hazard_completion,
     )
 
 
@@ -233,6 +244,128 @@ def test_recipe_explain_is_lazy_and_tail_completion_is_explicit(tmp_path: Path) 
         result.metadata.perils[_PERIL].input_sha256
         != _recipe().read().metadata.perils[_PERIL].input_sha256
     )
+
+
+@pytest.mark.parametrize("ids", (["north", "south"], [2, 10]))
+def test_hazard_values_reproduce_losses_without_secondary_uncertainty(
+    ids: list[str] | list[int],
+) -> None:
+    slope = 0.4
+    result = _recipe(
+        assets=Assets({**_SITES, "asset_id": ids}),
+        spec=cf.AnnualLossSpec(
+            trials=500, seed=3, secondary_uncertainty=cf.SecondaryUncertainty.beta(0)
+        ),
+        policy=PolicyColumns(
+            total_insured_value="value", currency="EUR", valuation_basis="cost"
+        ),
+        impact=cf.Impact.linear(
+            slope=slope,
+            minimum=0.0,
+            maximum=1.0,
+            input=_DEPTH,
+            output=cf.Ratio(unit=cf.RatioUnit.FRACTION),
+        ),
+        include_ranks=True,
+    ).read()
+    assert result.components is not None
+    assert result.primary_ranks is not None and result.hazard_values is not None
+    names = [str(identifier) for identifier in ids]
+    assert list(result.primary_ranks) == list(result.hazard_values) == sorted(names)
+    for name, value, scale in zip(
+        names, (400_000.0, 650_000.0), (1.5, 1.2), strict=True
+    ):
+        ranks, depths = result.primary_ranks[name], result.hazard_values[name]
+        assert len(ranks) == len(depths) == 500
+        assert not ranks.flags.writeable and not depths.flags.writeable
+        np.testing.assert_allclose(depths, ranks * scale, rtol=1e-12)
+        np.testing.assert_allclose(
+            result.components[name], slope * depths * value, rtol=1e-12
+        )
+
+
+def test_primary_ranks_follow_the_seed_and_not_the_loss_model() -> None:
+    def ranks(
+        seed: int, uncertainty: cf.SecondaryUncertainty, member: str, stream: int
+    ) -> np.ndarray:
+        result = _recipe(
+            member,
+            stream=stream,
+            spec=cf.AnnualLossSpec(
+                trials=200, seed=seed, secondary_uncertainty=uncertainty
+            ),
+            include_ranks=True,
+        ).read()
+        assert result.primary_ranks is not None
+        return np.column_stack(list(result.primary_ranks.values()))
+
+    first = ranks(1, cf.SecondaryUncertainty.beta(0.3), "baseline", 0)
+    other = ranks(1, cf.SecondaryUncertainty.lognormal(0.4, upper=0.8), "future", 7)
+    np.testing.assert_array_equal(first, other)
+    assert not np.array_equal(
+        first, ranks(2, cf.SecondaryUncertainty.beta(0.3), "baseline", 0)
+    )
+
+
+def test_ranks_leave_the_loss_sample_and_its_saved_file_unchanged(
+    tmp_path: Path,
+) -> None:
+    plain = _recipe().read()
+    assert plain.primary_ranks is None and plain.hazard_values is None
+    with _recipe(include_ranks=True).execute() as execution:
+        ranked = execution.read()
+        artifact = execution.write(tmp_path / "ranked.parquet")
+    assert ranked.metadata.run_id == plain.metadata.run_id
+    np.testing.assert_array_equal(ranked.totals, plain.totals)
+    reopened = artifact.read()
+    assert reopened.metadata.run_id == plain.metadata.run_id
+    assert reopened.primary_ranks is None and reopened.hazard_values is None
+
+
+def test_hazard_completion_is_explicit_and_checked() -> None:
+    damage_tails = cf.TailCompletion(lower=0.0, upper=0.9)
+    inner = _RANKS[1:-1]
+    with pytest.raises(ValueError):
+        _recipe(ranks=inner, tail_completion=damage_tails, include_ranks=True)
+    with pytest.raises(ValueError):
+        _recipe(hazard_completion=cf.TailCompletion(lower=0.0, upper=4.0))
+    with pytest.raises(TypeError):
+        _recipe(include_ranks=True, hazard_completion=cast(Any, (0.0, 4.0)))
+    with pytest.raises(TypeError):
+        _recipe(include_ranks=cast(Any, 1))
+
+    result = _recipe(
+        ranks=inner,
+        tail_completion=damage_tails,
+        include_ranks=True,
+        hazard_completion=cf.TailCompletion(lower=0.0, upper=4.0),
+    ).read()
+    assert result.primary_ranks is not None and result.hazard_values is not None
+    north = result.primary_ranks["north"], result.hazard_values["north"]
+    np.testing.assert_allclose(
+        north[1], np.interp(north[0], (0, *inner, 1), (0, *(1.5 * q for q in inner), 4))
+    )
+
+    report = _recipe(
+        ranks=inner,
+        tail_completion=damage_tails,
+        include_ranks=True,
+        hazard_completion=cf.TailCompletion(lower=0.0, upper=1.2),
+    ).validate()
+    assert report.valid is False
+    assert [item.code for item in report.diagnostics] == [
+        "loss_incomplete_portfolio",
+        "loss_hazard_curve",
+    ]
+
+
+def test_ranks_are_planned_lazily_and_refused_across_perils() -> None:
+    plain, ranked = _recipe(), _recipe(include_ranks=True)
+    assert len(ranked.explain().operations) == len(plain.explain().operations) + 1
+    with pytest.raises(ValueError):
+        LossRun.separate_perils(
+            [ranked, ranked], dependence=cf.PerilDependence.independent()
+        )
 
 
 def test_loss_run_reads_one_file_snapshot_and_records_checksum(tmp_path: Path) -> None:

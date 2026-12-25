@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from numbers import Real
@@ -133,6 +134,7 @@ class _LossInputs:
     input_sha256: str
     evidence: dict[str, ScientificValue]
     report: ExecutionReport
+    hazard_curves: Mapping[str, cf.QuantileCurve | cf.Distribution] | None = None
 
 
 def precheck_loss_inputs(
@@ -194,6 +196,29 @@ def precheck_loss_inputs(
     # Exercise static selectors without inspecting sources.
     selected._plan._selected_source()
     return selected
+
+
+def precheck_hazard_completion(
+    evaluation: Evaluation,
+    *,
+    include_ranks: bool,
+    hazard_completion: cf.TailCompletion | None,
+) -> None:
+    """Require explicit hazard endpoints when the probability grid omits them."""
+    if hazard_completion is not None:
+        if not isinstance(hazard_completion, cf.TailCompletion):
+            raise TypeError("hazard_completion must be a framework TailCompletion")
+        if not include_ranks:
+            raise ValueError("hazard_completion requires include_ranks=True")
+        return
+    query = evaluation._plan.query
+    assert query is not None
+    if include_ranks and not (query.values[0] == 0 and query.values[-1] == 1):
+        raise ValueError(
+            "include_ranks requires probability support from 0 through 1. "
+            "Pass hazard_completion=TailCompletion(lower=..., upper=...) to complete "
+            "the hazard values using explicit endpoints in the hazard's unit."
+        )
 
 
 def _diagnostic(
@@ -420,12 +445,33 @@ def _curve(
         )
 
 
+def _hazard_curve(
+    asset_id: AssetId,
+    knots: list[_DamageKnot],
+    hazard_completion: cf.TailCompletion | None,
+) -> cf.QuantileCurve | cf.Distribution | ExecutionDiagnostic:
+    try:
+        curve = cf.QuantileCurve(
+            tuple(knot.q for knot in knots),
+            cast(tuple[float, ...], tuple(knot.exposure for knot in knots)),
+        )
+        return curve if hazard_completion is None else curve.complete(hazard_completion)
+    except (TypeError, ValueError) as error:
+        return _diagnostic(
+            "loss_hazard_curve",
+            f"Asset {asset_id!r}: {error}",
+            support_id=knots[0].support_id,
+        )
+
+
 def prepare_loss_inputs(
     evaluation: Evaluation,
     *,
     damage_response: str,
     policy: PolicyColumns,
     tail_completion: cf.TailCompletion | None,
+    include_hazard: bool,
+    hazard_completion: cf.TailCompletion | None,
     scope: ExecutionScope,
     required_asset_columns: tuple[str, ...],
 ) -> _LossInputs:
@@ -502,6 +548,7 @@ def prepare_loss_inputs(
         )
         resources.append({**stable_resource, "resource_id": item.resource_id})
     interests = []
+    hazard_curves: dict[str, cf.QuantileCurve | cf.Distribution] = {}
     policy_rows = assets.context.select(policy._columns()).to_pylist()
     # An Arrow table with zero columns has no rows after some projections.
     if not policy._columns():
@@ -526,6 +573,12 @@ def prepare_loss_inputs(
         if isinstance(curve, tuple):
             diagnostics.extend(curve)
             continue
+        if include_hazard:
+            hazard = _hazard_curve(asset_id, knots, hazard_completion)
+            if isinstance(hazard, ExecutionDiagnostic):
+                diagnostics.append(hazard)
+                continue
+            hazard_curves[str(asset_id)] = hazard
         try:
             tiv, terms = policy._resolve(policy_row)
             interest = cf.InsuredInterest(
@@ -572,6 +625,7 @@ def prepare_loss_inputs(
     if diagnostics:
         locations = sum(d.code == "loss_location_not_point" for d in diagnostics)
         invalid_terms = sum(d.code == "loss_policy_terms" for d in diagnostics)
+        hazards = sum(d.code == "loss_hazard_curve" for d in diagnostics)
         rejected = len(ids) - len(interests)
         raise _fail(
             report,
@@ -580,7 +634,9 @@ def prepare_loss_inputs(
                     "loss_incomplete_portfolio",
                     f"Annual loss rejected {rejected} of {len(ids)} assets. "
                     f"Invalid locations: {locations}. Invalid terms: {invalid_terms}. "
-                    f"Unusable damage curves: {rejected - locations - invalid_terms}.",
+                    "Unusable damage curves: "
+                    f"{rejected - locations - invalid_terms - hazards}."
+                    + (f" Unusable hazard curves: {hazards}." if hazards else ""),
                 ),
                 *diagnostics,
             ),
@@ -632,4 +688,5 @@ def prepare_loss_inputs(
         _hex(input_digest),
         evidence,
         report,
+        hazard_curves if include_hazard else None,
     )

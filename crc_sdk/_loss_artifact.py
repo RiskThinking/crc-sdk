@@ -48,6 +48,15 @@ from ._declarations import (
 from ._errors import ValidationError
 from ._inspection import SeriesReference
 from ._loss_inputs import _LossInputs
+from ._parametric_cover import ParametricCover, Pricing
+from ._parametric_design import (
+    Budget,
+    DesignScope,
+    Objective,
+    ParametricDesign,
+    design_covers,
+)
+from ._parametric_result import ParametricResult, evaluate_covers
 from ._runtime import LocalPath, _local_path
 from ._terminals import _publication_path
 
@@ -513,11 +522,13 @@ def _readonly(values: FloatArray) -> FloatArray:
 
 @dataclass(frozen=True, slots=True, init=False, eq=False)
 class LossResult:
-    """Immutable annual totals and optional aligned interest or peril losses."""
+    """Immutable annual totals and optional aligned losses, ranks and hazards."""
 
     metadata: LossRunMetadata
     totals: numpy.typing.NDArray[numpy.float64]
     components: Mapping[str, numpy.typing.NDArray[numpy.float64]] | None
+    primary_ranks: Mapping[str, numpy.typing.NDArray[numpy.float64]] | None
+    hazard_values: Mapping[str, numpy.typing.NDArray[numpy.float64]] | None
 
     def __init__(self) -> None:
         raise TypeError("Read a LossRun or LossArtifact to obtain a LossResult")
@@ -543,6 +554,58 @@ class LossResult:
             levels=levels,
             return_periods=return_periods,
             components=self.components,
+        )
+
+    def evaluate_covers(
+        self,
+        covers: Mapping[
+            str, ParametricCover | Mapping[str, ParametricCover] | ParametricDesign
+        ],
+        *,
+        pricing: Pricing | None = None,
+        levels: Sequence[float] = (0.9, 0.95, 0.99),
+        return_periods: Sequence[float] = (2, 5, 10, 25, 50, 100, 250),
+    ) -> ParametricResult:
+        """Measure labelled parametric covers against this run's losses.
+
+        A cover applies to every site. A mapping states one cover per asset ID.
+        Pricing defaults to the expected payout. A design keeps its own premium.
+        """
+        return evaluate_covers(
+            self,
+            covers,
+            pricing=pricing,
+            levels=levels,
+            return_periods=return_periods,
+        )
+
+    def design_covers(
+        self,
+        template: ParametricCover | Mapping[str, ParametricCover],
+        objective: Objective,
+        *,
+        pricing: Pricing | None = None,
+        budget: Budget | None = None,
+        limit: float | None = None,
+        scope: DesignScope = DesignScope.INDIVIDUAL,
+        max_grid_points: int = 10_000,
+    ) -> ParametricDesign:
+        """Choose the free terms of a cover for every site.
+
+        Every combination of the free thresholds' grids is tried, with the best
+        amounts for each. ``limit`` caps the payout of each site's cover. By
+        default every site is designed on its own. ``DesignScope.JOINT`` applies
+        the objective and the budget to the owner's total, at stated thresholds.
+        """
+        return design_covers(
+            self,
+            template,
+            objective,
+            pricing=pricing,
+            budget=budget,
+            limit=limit,
+            scope=scope,
+            max_grid_points=max_grid_points,
         )
 
     def compare(self, baseline: LossResult) -> LossComparison:
@@ -606,12 +669,34 @@ def _result(
     metadata: LossRunMetadata,
     totals: FloatArray,
     components: Mapping[str, FloatArray] | None,
+    primary_ranks: Mapping[str, FloatArray] | None = None,
+    hazard_values: Mapping[str, FloatArray] | None = None,
 ) -> LossResult:
     value = object.__new__(LossResult)
     object.__setattr__(value, "metadata", metadata)
     object.__setattr__(value, "totals", totals)
     object.__setattr__(value, "components", components)
+    object.__setattr__(value, "primary_ranks", primary_ranks)
+    object.__setattr__(value, "hazard_values", hazard_values)
     return value
+
+
+def _hazards(
+    simulation: crc_framework.AnnualLossSimulation, inputs: _LossInputs
+) -> tuple[Mapping[str, FloatArray], Mapping[str, FloatArray]] | tuple[None, None]:
+    """Read each interest's hazard curve at the ranks behind its losses."""
+    ranks, curves = simulation.primary_ranks, inputs.hazard_curves
+    if ranks is None or curves is None:
+        return None, None
+    columns = {
+        name: _readonly(ranks[:, index])
+        for index, name in enumerate(simulation.interest_ids)
+    }
+    values = {
+        name: _readonly(numpy.asarray(curves[name].quantile(column)))
+        for name, column in columns.items()
+    }
+    return MappingProxyType(columns), MappingProxyType(values)
 
 
 def _batch_size(component_count: int) -> int:
@@ -706,7 +791,8 @@ def make_loss_result(
         },
         new=True,
     )
-    return _result(metadata, totals, components)
+    ranks, hazards = _hazards(simulation, next(iter(peril_inputs.values())))
+    return _result(metadata, totals, components, ranks, hazards)
 
 
 def _schema(component_count: int) -> pa.Schema:
