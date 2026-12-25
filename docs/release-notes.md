@@ -14,6 +14,10 @@
   years. The `ParametricResult` table gives premium, coverage, basis risk and
   tail metrics per site and for the owner's total.
   [Parametric covers](parametric.md)
+- `LossResult.design_covers()` finds the `FreeTerm`s of a cover for an
+  `Objective`, within a `Budget` and a payout limit. Two of the three objectives
+  need the new optional extra `crc-sdk[parametric]`, which installs the HiGHS
+  solver. [Design a cover](parametric.md#design-a-cover)
 
 ## 1.3.0
 

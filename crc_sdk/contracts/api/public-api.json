@@ -186,6 +186,37 @@
         "north": "float"
       }
     },
+    "Budget": {
+      "kind": "class",
+      "methods": {
+        "ratio": {
+          "parameters": [
+            {
+              "name": "value",
+              "kind": "positional_or_keyword",
+              "annotation": "float"
+            }
+          ],
+          "returns": "Budget",
+          "binding": "class"
+        },
+        "amount": {
+          "parameters": [
+            {
+              "name": "value",
+              "kind": "positional_or_keyword",
+              "annotation": "float"
+            }
+          ],
+          "returns": "Budget",
+          "binding": "class"
+        }
+      },
+      "properties": {
+        "value": "float",
+        "relative": "bool"
+      }
+    },
     "CHIRPS": {
       "kind": "class",
       "constructor": {
@@ -2269,6 +2300,37 @@
         "record": "crc_framework.FitRecord"
       }
     },
+    "FreeTerm": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "lower",
+            "kind": "keyword_only",
+            "annotation": "float",
+            "default": 0.0
+          },
+          {
+            "name": "upper",
+            "kind": "keyword_only",
+            "annotation": "float | None",
+            "default": null
+          },
+          {
+            "name": "grid",
+            "kind": "keyword_only",
+            "annotation": "Sequence[float] | None",
+            "default": null
+          }
+        ],
+        "returns": "Self"
+      },
+      "properties": {
+        "lower": "float",
+        "upper": "float | None",
+        "grid": "tuple[float, ...] | None"
+      }
+    },
     "GHCNh": {
       "kind": "class",
       "constructor": {
@@ -2992,7 +3054,7 @@
             {
               "name": "covers",
               "kind": "positional_or_keyword",
-              "annotation": "Mapping[str, ParametricCover | Mapping[str, ParametricCover]]"
+              "annotation": "Mapping[str, ParametricCover | Mapping[str, ParametricCover] | ParametricDesign]"
             },
             {
               "name": "pricing",
@@ -3030,6 +3092,45 @@
             }
           ],
           "returns": "ParametricResult"
+        },
+        "design_covers": {
+          "parameters": [
+            {
+              "name": "template",
+              "kind": "positional_or_keyword",
+              "annotation": "ParametricCover | Mapping[str, ParametricCover]"
+            },
+            {
+              "name": "objective",
+              "kind": "positional_or_keyword",
+              "annotation": "Objective"
+            },
+            {
+              "name": "pricing",
+              "kind": "keyword_only",
+              "annotation": "Pricing | None",
+              "default": null
+            },
+            {
+              "name": "budget",
+              "kind": "keyword_only",
+              "annotation": "Budget | None",
+              "default": null
+            },
+            {
+              "name": "limit",
+              "kind": "keyword_only",
+              "annotation": "float | None",
+              "default": null
+            },
+            {
+              "name": "max_grid_points",
+              "kind": "keyword_only",
+              "annotation": "int",
+              "default": 10000
+            }
+          ],
+          "returns": "ParametricDesign"
         }
       },
       "properties": {
@@ -3355,6 +3456,52 @@
         }
       }
     },
+    "Objective": {
+      "kind": "class",
+      "methods": {
+        "mse": {
+          "parameters": [],
+          "returns": "Objective",
+          "binding": "class"
+        },
+        "expected_uncovered": {
+          "parameters": [],
+          "returns": "Objective",
+          "binding": "class"
+        },
+        "weighted_cvar": {
+          "parameters": [
+            {
+              "name": "alpha",
+              "kind": "keyword_only",
+              "annotation": "float"
+            },
+            {
+              "name": "beta",
+              "kind": "keyword_only",
+              "annotation": "float"
+            }
+          ],
+          "returns": "Objective",
+          "binding": "class"
+        }
+      },
+      "properties": {
+        "kind": "Objective.Kind",
+        "alpha": "float | None",
+        "beta": "float | None"
+      },
+      "nested_enums": {
+        "Kind": {
+          "kind": "enum",
+          "members": {
+            "MSE": "mse",
+            "EXPECTED_UNCOVERED": "expected_uncovered",
+            "WEIGHTED_CVAR": "weighted_cvar"
+          }
+        }
+      }
+    },
     "ObservationTimeSelection": {
       "kind": "class",
       "properties": {
@@ -3676,12 +3823,12 @@
           {
             "name": "thresholds",
             "kind": "keyword_only",
-            "annotation": "Sequence[float]"
+            "annotation": "Sequence[float | FreeTerm]"
           },
           {
             "name": "amounts",
             "kind": "keyword_only",
-            "annotation": "Sequence[float]"
+            "annotation": "Sequence[float | FreeTerm]"
           },
           {
             "name": "monotone",
@@ -3722,9 +3869,22 @@
       "properties": {
         "id": "str",
         "kind": "PayoutKind",
-        "thresholds": "tuple[float, ...]",
-        "amounts": "tuple[float, ...]",
+        "thresholds": "tuple[float | FreeTerm, ...]",
+        "amounts": "tuple[float | FreeTerm, ...]",
         "monotone": "bool"
+      }
+    },
+    "ParametricDesign": {
+      "kind": "class",
+      "properties": {
+        "covers": "Mapping[str, ParametricCover]",
+        "premium": "Mapping[str, float]",
+        "objective": "Objective",
+        "objective_value": "Mapping[str, float]",
+        "unidentified": "Mapping[str, tuple[int, ...]]",
+        "unique": "Mapping[str, bool | None]",
+        "solver": "str",
+        "losses": "LossRunMetadata"
       }
     },
     "ParametricResult": {
@@ -5591,7 +5751,7 @@
     "no_aliases": "no implicit trim, casefold, taxonomy aliases, API aliases or historical parser paths",
     "omitted_selection_default": "Ellipsis singleton; None and empty remain distinct",
     "annual_loss": "single selected annual probability series and named fraction damage response; complete point book; explicit damage-tail endpoints when ranks omit 0 or 1",
-    "parametric_covers": "covers pay on the hazard at each site's primary rank; single-peril run in memory with components and ranks; one premium per site, summed for the total"
+    "parametric_covers": "covers pay on the hazard at each site's primary rank; single-peril run in memory with components and ranks; one premium per site, summed for the total; a design chooses the free terms per site for one objective within an annual premium budget and keeps its own premium; its rows are design on the seed it was designed on and test otherwise"
   },
   "removals": {
     "symbols": [

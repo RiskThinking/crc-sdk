@@ -49,6 +49,7 @@ from ._errors import ValidationError
 from ._inspection import SeriesReference
 from ._loss_inputs import _LossInputs
 from ._parametric_cover import ParametricCover, Pricing
+from ._parametric_design import Budget, Objective, ParametricDesign, design_covers
 from ._parametric_result import ParametricResult, evaluate_covers
 from ._runtime import LocalPath, _local_path
 from ._terminals import _publication_path
@@ -551,7 +552,9 @@ class LossResult:
 
     def evaluate_covers(
         self,
-        covers: Mapping[str, ParametricCover | Mapping[str, ParametricCover]],
+        covers: Mapping[
+            str, ParametricCover | Mapping[str, ParametricCover] | ParametricDesign
+        ],
         *,
         pricing: Pricing | None = None,
         levels: Sequence[float] = (0.9, 0.95, 0.99),
@@ -560,7 +563,7 @@ class LossResult:
         """Measure labelled parametric covers against this run's losses.
 
         A cover applies to every site. A mapping states one cover per asset ID.
-        Pricing defaults to the expected payout.
+        Pricing defaults to the expected payout. A design keeps its own premium.
         """
         return evaluate_covers(
             self,
@@ -568,6 +571,31 @@ class LossResult:
             pricing=pricing,
             levels=levels,
             return_periods=return_periods,
+        )
+
+    def design_covers(
+        self,
+        template: ParametricCover | Mapping[str, ParametricCover],
+        objective: Objective,
+        *,
+        pricing: Pricing | None = None,
+        budget: Budget | None = None,
+        limit: float | None = None,
+        max_grid_points: int = 10_000,
+    ) -> ParametricDesign:
+        """Choose the free terms of a cover for every site on its own.
+
+        Every combination of the free thresholds' grids is tried, with the best
+        amounts for each. ``limit`` caps the payout of a year.
+        """
+        return design_covers(
+            self,
+            template,
+            objective,
+            pricing=pricing,
+            budget=budget,
+            limit=limit,
+            max_grid_points=max_grid_points,
         )
 
     def compare(self, baseline: LossResult) -> LossComparison:

@@ -16,8 +16,10 @@ import pytest
 from crc_sdk import (
     Assets,
     Dataset,
+    FreeTerm,
     LossResult,
     LossRun,
+    LossRunMetadata,
     ParametricCover,
     ParametricResult,
     PayoutKind,
@@ -47,6 +49,7 @@ def _run(
     deductible: float = 0.0,
     include_components: bool = True,
     include_ranks: bool = True,
+    seed: int = 11,
 ) -> LossRun:
     count = len(_RANKS)
     hazard = Dataset.from_quantiles(
@@ -88,7 +91,7 @@ def _run(
             currency="EUR",
             valuation_basis="cost",
         ),
-        spec=cf.AnnualLossSpec(trials=400, seed=11),
+        spec=cf.AnnualLossSpec(trials=400, seed=seed),
         include_components=include_components,
         include_ranks=include_ranks,
     )
@@ -121,8 +124,16 @@ def _case_cover(payout: Mapping[str, Any]) -> ParametricCover:
         PayoutKind.PIECEWISE_LINEAR: (("knots",), ("levels",)),
     }[kind]
 
-    def terms(names: tuple[str, ...]) -> list[float]:
-        return [float(x) for name in names for x in np.atleast_1d(payout[name])]
+    def term(value: Any) -> float | FreeTerm:
+        if not isinstance(value, dict):
+            return float(value)
+        free = value["free"]
+        if free["grid"] is not None:
+            return FreeTerm(grid=free["grid"])
+        return FreeTerm(lower=free["lower"], upper=free["upper"])
+
+    def terms(names: tuple[str, ...]) -> list[float | FreeTerm]:
+        return [term(x) for name in names for x in np.atleast_1d(payout[name])]
 
     return ParametricCover(kind, thresholds=terms(thresholds), amounts=terms(amounts))
 
@@ -137,25 +148,28 @@ def _case_value(
     return found[column.removesuffix("_l0"), None]
 
 
-@pytest.mark.parametrize("path", _CASES, ids=lambda path: path.stem)
-def test_covers_reproduce_the_reference_metrics(path: Path, losses: LossResult) -> None:
-    case = json.loads(path.read_text(encoding="utf-8"))
+def _case_pricing(terms: Mapping[str, Any]) -> Pricing:
+    if terms["kind"] == "pure":
+        return Pricing.pure()
+    return Pricing.cost_of_capital(rate=terms["rate"], level=terms["q"])
+
+
+def _case_sample(
+    metadata: LossRunMetadata, sample: Mapping[str, Any]
+) -> tuple[LossResult, float]:
     loss, hazard = (
-        np.array(case["sample"][name], dtype=float)[:, 0] for name in ("loss", "index")
+        np.array(sample[name], dtype=float)[:, 0] for name in ("loss", "index")
     )
-    sample = _result(losses.metadata, loss, {"A1": loss}, None, {"A1": hazard})
-    terms = case["pricing"]
-    pricing = (
-        Pricing.pure()
-        if terms["kind"] == "pure"
-        else Pricing.cost_of_capital(rate=terms["rate"], level=terms["q"])
-    )
-    cover = _case_cover(case["cover"]["payout"])
-    result = sample.evaluate_covers({"case": cover}, pricing=pricing)
-    scale, tolerance = loss.max(), case["tolerances"]["metrics"]
+    result = _result(metadata, loss, {"A1": loss}, None, {"A1": hazard})
+    return result, float(loss.max())
+
+
+def _check_metrics(
+    result: ParametricResult, metrics: Mapping[str, Any], scale: float, tolerance: float
+) -> None:
     for site in ("A1", None):
         found = _metrics(result, "case", site)
-        for column, expected in case["expected"]["metrics"].items():
+        for column, expected in metrics.items():
             value = _case_value(found, column)
             if expected is None:
                 assert value is None, column
@@ -187,6 +201,19 @@ def test_tail_metrics_equal_those_of_the_framework(trials: int, decimals: int) -
     ]
     rows = tail_rows("loss", values, MetricOptions(levels, years))
     assert [row[2] for row in rows] == pytest.approx(expected, rel=1e-12, abs=1e-9)
+
+
+@pytest.mark.parametrize("path", _CASES, ids=lambda path: path.stem)
+def test_covers_reproduce_the_reference_metrics(path: Path, losses: LossResult) -> None:
+    case = json.loads(path.read_text(encoding="utf-8"))
+    sample, scale = _case_sample(losses.metadata, case["sample"])
+    cover = _case_cover(case["cover"]["payout"])
+    result = sample.evaluate_covers(
+        {"case": cover}, pricing=_case_pricing(case["pricing"])
+    )
+    _check_metrics(
+        result, case["expected"]["metrics"], scale, case["tolerances"]["metrics"]
+    )
 
 
 def test_every_reference_case_is_present() -> None:

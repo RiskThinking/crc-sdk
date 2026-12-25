@@ -16,7 +16,8 @@ python -m pip install --upgrade crc-sdk
 
 Python 3.11 or later is required. H3 and geometry validation are part of the core
 package. Source-format extras are `raster`, `netcdf`, and `zarr`.
-Source readers import those dependencies only when needed.
+Source readers import those dependencies only when needed. The `parametric` extra
+adds a solver for designing parametric covers.
 
 DuckDB 1.4 through 2.x is supported. It only matters for your own SQL in
 `Assets.sql` and connections passed to `Runtime`:

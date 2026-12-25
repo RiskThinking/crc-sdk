@@ -1,4 +1,4 @@
-# Evaluate parametric covers
+# Parametric covers
 
 [Docs index](README.md) · [Annual insured loss](insurance.md)
 
@@ -6,7 +6,8 @@ A parametric cover pays on the hazard measured at a site, not on the assessed
 loss. Its payout can therefore be too low or too high for the damage of a given
 year. `LossResult.evaluate_covers()` sets the payouts of one or more covers
 against the losses of a `LossRun`, year by year, so you can see how much of the
-loss each cover carries and at what premium.
+loss each cover carries and at what premium. `LossResult.design_covers()` finds
+the terms that do best for a goal and a budget.
 
 ## Simulate losses with their hazard
 
@@ -35,7 +36,7 @@ damage = Impact.linear(
 )
 probabilities = [0.0, 0.5, 0.8, 0.9, 0.98, 0.995, 1.0]
 
-def simulate(period, warehouse_depths, depot_depths):
+def simulate(period, warehouse_depths, depot_depths, seed=20261027):
     width = len(probabilities)
     data = Dataset.from_quantiles(
         {
@@ -60,7 +61,7 @@ def simulate(period, warehouse_depths, depot_depths):
             currency="USD",
             valuation_basis="2026 replacement value",
         ),
-        spec=AnnualLossSpec(trials=2_000, seed=20261027),
+        spec=AnnualLossSpec(trials=2_000, seed=seed),
         include_components=True,
         include_ranks=True,
     ).read()
@@ -131,7 +132,8 @@ print(total(result, "premium"), total(result, "tail_coverage"))
 `result.table` is an Arrow table with one row per cover, site, metric and level.
 A null `asset_id` marks the owner's total over all sites. `level` is a
 non-exceedance level, or a return period in years for the metrics that end in
-`_return_level`. `sample` is null for a cover whose terms you state yourself.
+`_return_level`. `sample` is null for a cover whose terms you state yourself. For
+a designed cover it tells whether the years are those of the design.
 
 `Pricing.pure()`, the default, charges the expected annual payout.
 `Pricing.cost_of_capital(rate=r, level=q)` charges
@@ -159,6 +161,80 @@ site.
 
 A tail metric rests on few years: with 2,000 trials, 20 lie beyond level 0.99.
 Use the default 20,000 trials or more before you rely on it.
+
+## Design a cover
+
+Replace the terms to be found with a `FreeTerm`, and pass the template, a goal and
+a budget to `design_covers()`. A free threshold needs a `grid` of candidates. A
+free amount takes optional `lower` and `upper` bounds.
+
+```python
+from crc_sdk import Budget, FreeTerm, Objective
+
+template = ParametricCover(
+    PayoutKind.STEP,
+    thresholds=[FreeTerm(grid=[0.2, 0.3, 0.4]), 1.0],
+    amounts=[FreeTerm(), FreeTerm()],
+)
+design = baseline.design_covers(
+    template,
+    Objective.weighted_cvar(alpha=0.5, beta=0.95),
+    budget=Budget.ratio(0.6),
+)
+print(design.covers["warehouse"], design.premium, design.unique)
+```
+
+| Goal | Minimises |
+| --- | --- |
+| `Objective.mse()` | The mean squared difference between loss and payout |
+| `Objective.expected_uncovered()` | The mean uncovered loss |
+| `Objective.weighted_cvar(alpha=a, beta=b)` | `a * CVaR_b(uncovered) + (1 - a) * E[uncovered]` |
+
+Which goal suits you depends on what you want the cover to do. Design with more
+than one and compare the results in `evaluate_covers()`.
+
+`Budget.ratio(k)` allows a premium of up to `k` times the expected loss, and
+`Budget.amount(x)` up to `x`, for a run with one site. `limit` caps the payout of
+a year. The last two goals always gain from a higher payout, so they need a
+budget, a `limit` or an upper bound on every free amount. The mean squared error
+can't be combined with a budget and `Pricing.cost_of_capital`.
+
+`expected_uncovered` and `weighted_cvar` use the HiGHS solver:
+
+```sh
+python -m pip install "crc-sdk[parametric]"
+```
+
+Each site is designed on its own. Every combination of the threshold grids is
+tried, up to `max_grid_points`, and the amounts are optimal for each combination.
+At 20,000 trials, expect up to a few seconds per combination, and longer with more
+trials.
+
+The result tells you how firm the terms are:
+
+- `unidentified` lists the positions of amounts that no simulated year pays. The
+  data say nothing about them, and they take the lowest value allowed.
+- `unique` is false if other terms on the grid reach the same goal, and `None` if
+  that wasn't established. `expected_uncovered` and `weighted_cvar` favour low
+  amounts among equally good ones.
+
+### Check a design on other years
+
+A design fits the years it was made on, so its metrics there are optimistic.
+Evaluate it on a run with another seed. `sample` is then `"test"` instead of
+`"design"`. The cover keeps the premium of its design, and `pricing` applies only
+to the covers you state yourself.
+
+```python
+fresh = simulate(
+    Period.window(1981, 2010),
+    [0.0, 0.0, 0.2, 0.4, 1.0, 1.5, 2.0],
+    [0.0, 0.0, 0.1, 0.2, 0.9, 1.6, 2.5],
+    seed=20261028,
+)
+checked = fresh.evaluate_covers({"designed": design, "stepped": stepped})
+print(total(checked, "coverage_ratio"), set(checked.table["sample"].to_pylist()))
+```
 
 ## Compare scenarios
 

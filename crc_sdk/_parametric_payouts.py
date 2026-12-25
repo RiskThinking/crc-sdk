@@ -21,11 +21,11 @@ class PayoutKind(Enum):
 
 def check_terms(
     kind: PayoutKind,
-    thresholds: tuple[float, ...],
-    amounts: tuple[float, ...],
+    thresholds: tuple[object, ...],
+    amounts: tuple[object, ...],
     monotone: bool,
 ) -> None:
-    """Require the number, order and sign of terms that a family needs."""
+    """Require the number of terms a family needs, and the order of the stated ones."""
     if kind is PayoutKind.LINEAR:
         valid, needs = (
             (len(thresholds), len(amounts)) == (2, 1),
@@ -44,11 +44,15 @@ def check_terms(
         )
     if not valid:
         raise ValueError(f"A {kind.value} cover needs {needs}")
-    if any(after <= before for before, after in zip(thresholds, thresholds[1:])):
+    limits = [term for term in thresholds if isinstance(term, float)]
+    payments = [term for term in amounts if isinstance(term, float)]
+    if any(after <= before for before, after in zip(limits, limits[1:])):
         raise ValueError("thresholds must be strictly increasing")
-    if any(amount < 0 for amount in amounts):
+    if any(amount < 0 for amount in payments):
         raise ValueError("amounts must be nonnegative")
-    if monotone and any(after < before for before, after in zip(amounts, amounts[1:])):
+    if monotone and any(
+        after < before for before, after in zip(payments, payments[1:])
+    ):
         raise ValueError(
             "amounts must not decrease as the hazard rises. "
             "Pass monotone=False to state a cover that pays less at a higher hazard."

@@ -20,7 +20,7 @@ class MetricOptions:
     return_periods: tuple[float, ...]
 
 
-def _cvar(values: FloatArray, level: float) -> float:
+def cvar(values: FloatArray, level: float) -> float:
     weights = _tail_weights(values, level)
     return float(weights @ values / weights.sum())
 
@@ -29,7 +29,7 @@ def premium(payout: FloatArray, pricing: Pricing) -> float:
     expected = float(payout.mean())
     if pricing.level is None:
         return expected
-    tail = _cvar(payout, pricing.level)
+    tail = cvar(payout, pricing.level)
     return (1 - pricing.rate) * expected + pricing.rate * tail
 
 
@@ -47,7 +47,7 @@ def tail_rows(
 
     return (
         *((f"var_{quantity}", p, quantile(p)) for p in options.levels),
-        *((f"cvar_{quantity}", p, _cvar(values, p)) for p in options.levels),
+        *((f"cvar_{quantity}", p, cvar(values, p)) for p in options.levels),
         # (T - 1) / T is the correctly rounded rank, which 1 - 1 / T can miss.
         *(
             (f"{quantity}_return_level", years, quantile((years - 1) / years))

@@ -100,7 +100,8 @@ from ._observed_sources import (
     NOAASeaLevel,
     NOAAWaterLevels,
 )
-from ._parametric_cover import ParametricCover, Pricing
+from ._parametric_cover import FreeTerm, ParametricCover, Pricing
+from ._parametric_design import Budget, Objective, ParametricDesign
 from ._parametric_payouts import PayoutKind
 from ._parametric_result import ParametricResult
 from ._recipes import CanonicalReader, Dataset, Samples
@@ -119,6 +120,7 @@ __all__ = [
     "Assets",
     "BatchStream",
     "Bounds",
+    "Budget",
     "CHIRPS",
     "CMIP6",
     "CRCOpen",
@@ -164,6 +166,7 @@ __all__ = [
     "FieldsOfTheWorld",
     "FitFailure",
     "FittingDiagnostic",
+    "FreeTerm",
     "GHCNh",
     "GeometryColumn",
     "HYDAT",
@@ -186,10 +189,12 @@ __all__ = [
     "NEX",
     "NOAASeaLevel",
     "NOAAWaterLevels",
+    "Objective",
     "ObservationTimeSelection",
     "Observations",
     "Operation",
     "ParametricCover",
+    "ParametricDesign",
     "ParametricResult",
     "PayoutKind",
     "PerilLossEvidence",

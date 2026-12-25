@@ -1,20 +1,25 @@
-# Expected results for stated parametric covers
+# Expected results for parametric covers
 
 Each file holds the hazard and loss of a set of years, one cover with its
 pricing, and the premium and metrics that the cover must give on them. A metric
 written as `{"either": [a, b]}` falls on a step of the sample, and both values
 pass. Tolerances are in the file.
 
+The files in `design/` hold a template, a goal and a budget instead of a stated
+cover, and the terms that the design must find. Some also hold a second sample,
+with the metrics of the designed cover on it.
+
 The cases come from `parity/crc/cases` in
 [parametric-insurance-design](https://github.com/marc272/parametric-insurance-design)
-and are unchanged. Their licences differ from the licence of this repository:
+and their content is unchanged. The files in `design/` are written on one line.
+The licences differ from the licence of this repository:
 
 | Files | Licence | Source |
 | --- | --- | --- |
-| `*-handmade.json`, `*-synthetic.json` | CC0-1.0 | Values chosen by hand or drawn from a seeded generator |
-| `*-thesis.json` | CC-BY-4.0 | See below |
+| `*-handmade.json`, `*-synthetic*.json` | CC0-1.0 | Values chosen by hand or drawn from a seeded generator |
+| `*-thesis*.json` | CC-BY-4.0 | See below |
 
-Attribution for `*-thesis.json`:
+Attribution for `*-thesis*.json`:
 
 - Marc Prinzing, parametric-insurance-design, `parity/tests/data/thesis_eventset/`,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Changes: a

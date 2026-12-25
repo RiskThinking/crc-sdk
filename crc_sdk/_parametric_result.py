@@ -12,7 +12,15 @@ import numpy
 import pyarrow as pa  # type: ignore[import-untyped]
 
 from ._dataset_schema import _identifier
-from ._parametric_cover import ParametricCover, Pricing, _terms
+from ._parametric_cover import (
+    ParametricCover,
+    Pricing,
+    _terms,
+    covers_by_site,
+    has_free_terms,
+    site_years,
+)
+from ._parametric_design import ParametricDesign
 from ._parametric_metrics import (
     MetricOptions,
     MetricRow,
@@ -42,10 +50,12 @@ class ParametricResult:
     """Metrics of labelled covers on one loss run, per site and in total.
 
     ``table`` has one row per cover, site, metric and level. ``asset_id`` is
-    null for the owner's total over all sites, and ``sample`` is null for a
-    stated cover. ``level`` is a non-exceedance level, or a return period in
-    years for the metrics named ``*_return_level``. ``value`` is null where the
-    metric is undefined.
+    null for the owner's total over all sites. ``sample`` is null for a stated
+    cover, ``"design"`` for a designed one on years drawn with the seed it was
+    designed on, and ``"test"`` on others. ``level`` is a non-exceedance level,
+    or a return period in years for the metrics named ``*_return_level``.
+    ``value`` is null where the metric is undefined. ``pricing`` applies to stated
+    covers: a designed cover keeps its own premium.
     """
 
     table: pa.Table
@@ -69,44 +79,17 @@ def _options(levels: Sequence[float], return_periods: Sequence[float]) -> Metric
     return MetricOptions(ranks, periods)
 
 
-def _covers_by_site(
-    label: str,
-    value: ParametricCover | Mapping[str, ParametricCover],
-    sites: Mapping[str, FloatArray],
-) -> Mapping[str, ParametricCover]:
-    if isinstance(value, ParametricCover):
-        return MappingProxyType(dict.fromkeys(sites, value))
-    if not isinstance(value, Mapping) or any(
-        not isinstance(cover, ParametricCover) for cover in value.values()
-    ):
-        raise TypeError(
-            f"Cover {label!r} must be a ParametricCover or map asset IDs to them"
-        )
-    missing = [site for site in sites if site not in value]
-    unknown = [site for site in value if site not in sites]
-    if missing or unknown:
-        raise ValueError(
-            f"Cover {label!r} must name every asset ID of the run as a string: "
-            f"missing={missing}, unknown={unknown}"
-        )
-    return MappingProxyType({site: value[site] for site in sites})
-
-
 def evaluate_covers(
     losses: LossResult,
-    covers: Mapping[str, ParametricCover | Mapping[str, ParametricCover]],
+    covers: Mapping[
+        str, ParametricCover | Mapping[str, ParametricCover] | ParametricDesign
+    ],
     *,
     pricing: Pricing | None,
     levels: Sequence[float],
     return_periods: Sequence[float],
 ) -> ParametricResult:
-    components, hazards = losses.components, losses.hazard_values
-    if components is None or hazards is None:
-        raise ValueError(
-            "Covers need the loss and the hazard of every site and year. Read a "
-            "single-peril LossRun with include_components=True and "
-            "include_ranks=True. A saved artifact doesn't hold hazard values."
-        )
+    components, hazards = site_years(losses)
     if not isinstance(covers, Mapping):
         raise TypeError("covers must map labels to covers")
     if not covers:
@@ -117,25 +100,40 @@ def evaluate_covers(
         raise TypeError("pricing must be Pricing or None")
     options = _options(levels, return_periods)
     selected = {
-        _identifier(label, "cover label"): _covers_by_site(label, value, components)
+        _identifier(label, "cover label"): covers_by_site(
+            f"Cover {label!r}",
+            value.covers if isinstance(value, ParametricDesign) else value,
+            components,
+        )
         for label, value in covers.items()
     }
+    for label, by_site in selected.items():
+        if any(has_free_terms(cover) for cover in by_site.values()):
+            raise ValueError(f"Cover {label!r} has free terms. Design it first.")
     loss_tails = {
         site: tail_rows("loss", loss, options) for site, loss in components.items()
     }
     total_tail = tail_rows("loss", losses.totals, options)
 
-    rows: list[tuple[str, str | None, None, str, float | None, float | None]] = []
+    rows: list[tuple[str, str | None, str | None, str, float | None, float | None]] = []
 
     def add(label: str, site: str | None, metrics: Sequence[MetricRow]) -> None:
-        rows.extend((label, site, None, *metric) for metric in metrics)
+        design, sample = covers[label], None
+        if isinstance(design, ParametricDesign):
+            same = design.losses.spec.seed == losses.metadata.spec.seed
+            sample = "design" if same else "test"
+        rows.extend((label, site, sample, *metric) for metric in metrics)
 
     for label, by_site in selected.items():
         total: FloatArray = numpy.zeros(len(losses.totals))
-        prices = []
+        design, prices = covers[label], []
         for site, cover in by_site.items():
             loss, payout = components[site], cover.payout(hazards[site])
-            prices.append(premium(payout, pricing))
+            prices.append(
+                design.premium[site]
+                if isinstance(design, ParametricDesign)
+                else premium(payout, pricing)
+            )
             total += payout
             metrics = cover_rows(loss, payout, prices[-1], options)
             add(label, site, (*metrics, *loss_tails[site]))
