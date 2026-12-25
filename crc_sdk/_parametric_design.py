@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from types import MappingProxyType
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import crc_framework as cf
 import numpy
@@ -91,6 +91,13 @@ class Objective:
         return cls._create(cls.Kind.WEIGHTED_CVAR, weight, level)
 
 
+class DesignScope(Enum):
+    """Whose loss a design looks at."""
+
+    INDIVIDUAL = "individual"
+    JOINT = "joint"
+
+
 @dataclass(frozen=True, slots=True, init=False)
 class Budget:
     """The highest annual premium a design may cost."""
@@ -126,7 +133,10 @@ class Budget:
 class ParametricDesign:
     """Covers designed on one loss run, with what is known about the optimum.
 
-    Every mapping has the run's asset IDs as keys. ``premium`` is priced on the
+    The mappings have the run's asset IDs as keys. In a joint design,
+    ``objective_value`` and ``unique`` have the single key None, for the owner's
+    total, and ``premium`` has it next to the sites. A site's joint premium is None
+    if the price depends on the total's tail. ``premium`` is priced on the
     design's years and stays with the cover. ``unidentified`` lists the positions
     of amounts that no simulated year pays: they take the lowest value allowed.
     ``unique`` tells whether other terms on the grid do equally well, and is None
@@ -134,11 +144,11 @@ class ParametricDesign:
     """
 
     covers: Mapping[str, ParametricCover]
-    premium: Mapping[str, float]
+    premium: Mapping[str | None, float | None]
     objective: Objective
-    objective_value: Mapping[str, float]
+    objective_value: Mapping[str | None, float]
     unidentified: Mapping[str, tuple[int, ...]]
-    unique: Mapping[str, bool | None]
+    unique: Mapping[str | None, bool | None]
     solver: str
     losses: LossRunMetadata
 
@@ -147,11 +157,11 @@ class ParametricDesign:
 
 
 @dataclass(frozen=True, slots=True)
-class _SiteDesign:
-    cover: ParametricCover
+class _Optimum:
+    covers: dict[str, ParametricCover]
     premium: float
     objective_value: float
-    unidentified: tuple[int, ...]
+    unidentified: dict[str, tuple[int, ...]]
     unique: bool | None
 
 
@@ -190,18 +200,6 @@ def _threshold_grid(cover: ParametricCover, maximum: int) -> list[tuple[float, .
     ]
 
 
-def _amount_bounds(
-    cover: ParametricCover, limit: float | None
-) -> tuple[FloatArray, FloatArray]:
-    lower = [t.lower if isinstance(t, FreeTerm) else t for t in cover.amounts]
-    upper = [
-        (math.inf if t.upper is None else t.upper) if isinstance(t, FreeTerm) else t
-        for t in cover.amounts
-    ]
-    highest = math.inf if limit is None else limit
-    return numpy.array(lower), numpy.minimum(numpy.array(upper), highest)
-
-
 def _basis(
     cover: ParametricCover, thresholds: tuple[float, ...], hazard: FloatArray
 ) -> FloatArray:
@@ -216,54 +214,67 @@ def _basis(
     )
 
 
-def _lowest(problem: AmountProblem) -> FloatArray:
-    """The smallest amounts allowed, which also have the smallest premium."""
-    if problem.monotone:
-        return numpy.maximum.accumulate(problem.lower)
-    return problem.lower
-
-
 def _complete(amounts: FloatArray, problem: AmountProblem) -> FloatArray:
     """Remove rounding, and give amounts that are never paid their lowest value."""
     amounts = numpy.where(numpy.abs(amounts) < 1e-9, 0.0, amounts)
     amounts = numpy.where(problem.identified, amounts, problem.lower)
-    amounts = numpy.clip(amounts, problem.lower, problem.upper)
-    return numpy.maximum.accumulate(amounts) if problem.monotone else amounts
+    return problem.raised(numpy.clip(amounts, problem.lower, problem.upper))
 
 
-def _design_site(
-    site: str,
-    cover: ParametricCover,
+def _optimise(
+    covers: Mapping[str, ParametricCover],
     loss: FloatArray,
-    hazard: FloatArray,
+    hazards: Mapping[str, FloatArray],
     goal: _Goal,
     report: ExecutionReport,
-) -> _SiteDesign:
+) -> _Optimum:
+    """Find the covers of one or more sites that serve one loss best together."""
     objective, pricing, budget = goal.objective, goal.pricing, goal.budget
-    lower, upper = _amount_bounds(cover, goal.limit)
+    where = f"Site {next(iter(covers))!r}" if len(covers) == 1 else "All sites"
     squared = objective.kind is Objective.Kind.MSE
+    terms = [term for cover in covers.values() for term in cover.amounts]
+    free = numpy.array([isinstance(term, FreeTerm) for term in terms])
+    lower = numpy.array([t.lower if isinstance(t, FreeTerm) else t for t in terms])
+    highest = [t.upper if isinstance(t, FreeTerm) else t for t in terms]
+    upper = numpy.array([math.inf if value is None else value for value in highest])
+    if goal.limit is not None:
+        upper = numpy.minimum(upper, goal.limit)
     if not squared and budget is None and not numpy.isfinite(upper).all():
         raise _failure(
             "unbounded_cover_design",
-            f"Site {site!r}: this objective always gains from a higher payout. State "
+            f"{where}: this objective always gains from a higher payout. State "
             "a budget, a limit, or an upper bound for every free amount.",
             report,
         )
+    # Amounts share a group if they belong to one cover and must not decrease.
+    starts = [
+        position == 0 or not cover.monotone
+        for cover in covers.values()
+        for position in range(len(cover.amounts))
+    ]
     # Money in units of the largest loss keeps the solver's tolerances meaningful.
     scale = float(loss.max()) or 1.0
     bound = math.inf
     if budget is not None:
         bound = budget.value * (float(loss.mean()) if budget.relative else 1.0)
     loaded = pricing.level is not None and pricing.rate > 0
+    grids = [_threshold_grid(cover, goal.max_grid_points) for cover in covers.values()]
     problems = (
         (
             thresholds,
             AmountProblem(
-                basis=_basis(cover, thresholds, hazard),
+                basis=numpy.hstack(
+                    [
+                        _basis(cover, limits, hazards[site])
+                        for (site, cover), limits in zip(
+                            covers.items(), thresholds, strict=True
+                        )
+                    ]
+                ),
                 loss=loss / scale,
                 lower=lower / scale,
                 upper=upper / scale,
-                monotone=cover.monotone,
+                group=numpy.cumsum(starts),
                 alpha=None if squared else objective.alpha or 0.0,
                 beta=objective.beta or 0.0,
                 rate=pricing.rate if loaded else 0.0,
@@ -271,7 +282,7 @@ def _design_site(
                 bound=bound / scale,
             ),
         )
-        for thresholds in _threshold_grid(cover, goal.max_grid_points)
+        for thresholds in itertools.product(*grids)
     )
 
     def solve(problem: AmountProblem, last: bool) -> tuple[FloatArray, bool | None]:
@@ -283,27 +294,27 @@ def _design_site(
             )
         except SolverError as error:
             raise _failure(
-                "cover_design_not_solved", f"Site {site!r}: {error}", report
+                "cover_design_not_solved", f"{where}: {error}", report
             ) from error
         amounts = _complete(amounts, problem)
         price = premium(problem.basis @ amounts, pricing)
         if price > problem.bound * (1 + _CHECK) + 1e-9:
             raise _failure(
                 "cover_design_not_solved",
-                f"Site {site!r}: the solver's amounts exceed the budget.",
+                f"{where}: the solver's amounts exceed the budget.",
                 report,
             )
         return amounts, unique
 
-    best: tuple[float, tuple[float, ...], AmountProblem] | None = None
-    tied = False
+    best: tuple[float, tuple[tuple[float, ...], ...], AmountProblem] | None = None
+    tied, single = False, all(len(grid) == 1 for grid in grids)
     for thresholds, problem in problems:
-        lowest = _lowest(problem)
+        lowest = problem.raised(problem.lower)
         if (lowest > problem.upper).any() or premium(
             problem.basis @ lowest, pricing
         ) > problem.bound * (1 + 1e-12):
             continue
-        amounts, _ = solve(problem, False)
+        amounts, unique = solve(problem, single)
         value = problem.objective(amounts)
         margin = 1e-9 * max(1.0, value)
         if best is None or value < best[0] - margin:
@@ -313,29 +324,37 @@ def _design_site(
     if best is None:
         raise _failure(
             "infeasible_cover_design",
-            f"Site {site!r}: no terms satisfy the bounds, the limit and the budget "
+            f"{where}: no terms satisfy the bounds, the limit and the budget "
             "with thresholds in increasing order.",
             report,
         )
     _, thresholds, problem = best
-    amounts, unique = solve(problem, True)
-    free = numpy.array([isinstance(term, FreeTerm) for term in cover.amounts])
+    if not single:
+        amounts, unique = solve(problem, True)
     # Undoing the scale can move an amount past its bound by a rounding error.
-    amounts_paid = numpy.clip(amounts * scale, lower, upper)
-    if cover.monotone:
-        amounts_paid = numpy.maximum.accumulate(amounts_paid)
-    designed = ParametricCover(
-        cover.kind,
-        thresholds=thresholds,
-        amounts=amounts_paid.tolist(),
-        monotone=cover.monotone,
-    )
-    unpaid = numpy.flatnonzero(free & ~problem.identified)
-    return _SiteDesign(
-        cover=designed,
-        premium=premium(designed.payout(hazard), pricing),
+    paid = problem.raised(numpy.clip(amounts * scale, lower, upper))
+    unpaid = free & ~problem.identified
+    ends = numpy.cumsum([len(cover.amounts) for cover in covers.values()])[:-1]
+    designed = {
+        site: ParametricCover(
+            cover.kind,
+            thresholds=limits,
+            amounts=part.tolist(),
+            monotone=cover.monotone,
+        )
+        for (site, cover), limits, part in zip(
+            covers.items(), thresholds, numpy.split(paid, ends), strict=True
+        )
+    }
+    total = sum(cover.payout(hazards[site]) for site, cover in designed.items())
+    return _Optimum(
+        covers=designed,
+        premium=premium(numpy.asarray(total), pricing),
         objective_value=problem.objective(amounts) * (scale**2 if squared else scale),
-        unidentified=tuple(unpaid.tolist()),
+        unidentified={
+            site: tuple(numpy.flatnonzero(part).tolist())
+            for site, part in zip(covers, numpy.split(unpaid, ends), strict=True)
+        },
         unique=False if tied else unique,
     )
 
@@ -348,6 +367,7 @@ def design_covers(
     pricing: Pricing | None,
     budget: Budget | None,
     limit: float | None,
+    scope: DesignScope,
     max_grid_points: int,
 ) -> ParametricDesign:
     components, hazards = site_years(losses)
@@ -361,15 +381,25 @@ def design_covers(
         raise TypeError("budget must be Budget or None")
     if limit is not None and _finite(limit, "limit") <= 0:
         raise ValueError("limit must be positive")
+    if not isinstance(scope, DesignScope):
+        raise TypeError("scope must be a DesignScope")
     if type(max_grid_points) is not int or max_grid_points < 1:
         raise ValueError("max_grid_points must be a positive integer")
     templates = covers_by_site("template", template, components)
     if not any(has_free_terms(cover) for cover in templates.values()):
         raise ValueError("The template needs at least one FreeTerm")
-    if budget is not None and not budget.relative and len(components) > 1:
+    joint = scope is DesignScope.JOINT
+    if joint:
+        if any(
+            isinstance(term, FreeTerm)
+            for cover in templates.values()
+            for term in cover.thresholds
+        ):
+            raise ValueError("A joint design needs stated thresholds at every site")
+    elif budget is not None and not budget.relative and len(components) > 1:
         raise ValueError(
-            "Budget.amount() needs a single site, because every site is designed "
-            "on its own. Use Budget.ratio() for several sites."
+            "Budget.amount() needs a single site or DesignScope.JOINT, because "
+            "every other site is designed on its own"
         )
     squared = objective.kind is Objective.Kind.MSE
     if squared and budget is not None and pricing.rate > 0:
@@ -379,18 +409,33 @@ def design_covers(
         )
     solver = "numpy" if squared else highs_name()
     goal = _Goal(objective, pricing, budget, limit, max_grid_points)
-    report = losses.report
-    designs = {
-        site: _design_site(site, cover, components[site], hazards[site], goal, report)
-        for site, cover in templates.items()
-    }
+    optima: dict[str | None, _Optimum] = {}
+    if joint:
+        optima[None] = _optimise(templates, losses.totals, hazards, goal, losses.report)
+    else:
+        for site, cover in templates.items():
+            optima[site] = _optimise(
+                {site: cover}, components[site], hazards, goal, losses.report
+            )
+    covers = {s: c for optimum in optima.values() for s, c in optimum.covers.items()}
+    prices: dict[str | None, float | None] = {}
+    if joint:
+        # A load on the total's tail belongs to no single site.
+        for site, cover in covers.items():
+            expected = float(cover.payout(hazards[site]).mean())
+            prices[site] = None if pricing.rate > 0 else expected
+    prices.update({key: optimum.premium for key, optimum in optima.items()})
     result = object.__new__(ParametricDesign)
-    fields: dict[str, Mapping[str, object]] = {
-        "covers": {site: design.cover for site, design in designs.items()},
-        "premium": {site: design.premium for site, design in designs.items()},
-        "objective_value": {s: d.objective_value for s, d in designs.items()},
-        "unidentified": {s: d.unidentified for s, d in designs.items()},
-        "unique": {site: design.unique for site, design in designs.items()},
+    fields: dict[str, Mapping[Any, object]] = {
+        "covers": covers,
+        "premium": prices,
+        "objective_value": {k: o.objective_value for k, o in optima.items()},
+        "unidentified": {
+            s: positions
+            for optimum in optima.values()
+            for s, positions in optimum.unidentified.items()
+        },
+        "unique": {key: optimum.unique for key, optimum in optima.items()},
     }
     for name, value in fields.items():
         object.__setattr__(result, name, MappingProxyType(value))

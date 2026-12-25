@@ -23,7 +23,7 @@ distributions, fitting specifications, measurements, units, and impacts.
 | Combine separately insured perils | `LossRun.separate_perils()` with a framework `PerilDependence` |
 | Compare paired annual loss runs | `future.compare(baseline)` on `LossResult` |
 | Measure parametric covers against simulated losses | `LossResult.evaluate_covers` with `ParametricCover` and `Pricing` |
-| Design parametric covers for a goal and a budget | `LossResult.design_covers` with `FreeTerm`, `Objective` and `Budget` |
+| Design parametric covers for a goal and a budget | `LossResult.design_covers` with `FreeTerm`, `Objective`, `Budget` and `DesignScope` |
 | Inspect metadata | `inspect` |
 | Describe work without I/O | `explain` |
 | Collect or preview | `read(limit=None)` |

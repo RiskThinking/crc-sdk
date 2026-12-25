@@ -18,6 +18,7 @@ from ._parametric_payouts import FloatArray
 _IndexArray = numpy.typing.NDArray[numpy.signedinteger[Any]]
 _TOLERANCE = 1e-9
 _PROBE_COST = 1e-5
+_MANY_ROWS = 5_000
 
 
 class SolverError(RuntimeError):
@@ -26,9 +27,10 @@ class SolverError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class AmountProblem:
-    """One site's years, with money in units of the largest loss.
+    """The years of one site or one owner, with money in units of the largest loss.
 
-    A year's payout is its row of ``basis`` times the amounts. ``alpha`` weighs
+    A year's payout is its row of ``basis`` times the amounts. Amounts that share
+    a number in ``group`` must not decrease. ``alpha`` weighs
     the CVaR beyond ``beta`` of the uncovered loss against its mean; None is the
     squared goal. The premium is priced at ``rate`` and ``level``, up to ``bound``.
     """
@@ -37,7 +39,7 @@ class AmountProblem:
     loss: FloatArray
     lower: FloatArray
     upper: FloatArray
-    monotone: bool
+    group: _IndexArray
     alpha: float | None
     beta: float
     rate: float
@@ -49,6 +51,14 @@ class AmountProblem:
         """Mark the amounts that some simulated year pays."""
         return numpy.asarray(self.basis.any(axis=0))
 
+    def raised(self, amounts: FloatArray) -> FloatArray:
+        """Raise amounts to the highest one before them in their group."""
+        result = amounts.copy()
+        for number in numpy.unique(self.group):
+            member = self.group == number
+            result[member] = numpy.maximum.accumulate(amounts[member])
+        return result
+
     def objective(self, amounts: FloatArray) -> float:
         gap = self.loss - self.basis @ amounts
         if self.alpha is None:
@@ -58,6 +68,12 @@ class AmountProblem:
         if self.alpha:
             value += self.alpha * cvar(uncovered, self.beta)
         return value
+
+
+def _steps(group: _IndexArray) -> FloatArray:
+    """Give one row per pair of neighbours in a group, positive for an increase."""
+    units = numpy.eye(len(group))
+    return numpy.asarray((units[1:] - units[:-1])[group[1:] == group[:-1]])
 
 
 class _Programme:
@@ -167,9 +183,8 @@ def _build(problem: AmountProblem) -> _Programme:
         excess = programme.add_columns(numpy.full(int(exposed.sum()), weight))
         tail = programme.add_columns(numpy.array([problem.alpha * years]))
         programme.add_rows(loss[exposed], basis[exposed], excess, tail)
-    if problem.monotone and count > 1:
-        steps = numpy.eye(count)[1:] - numpy.eye(count)[:-1]
-        programme.add_rows(numpy.zeros(count - 1), steps)
+    steps = _steps(problem.group)
+    programme.add_rows(numpy.zeros(len(steps)), steps)
     if numpy.isfinite(problem.bound):
         _add_premium(programme, problem)
     return programme
@@ -202,7 +217,11 @@ def solve_linear(
     first tilt favours low amounts, so its solution is kept among equals.
     """
     highspy = _highspy()
-    highs = _build(problem).load(highspy)
+    programme = _build(problem)
+    highs = programme.load(highspy)
+    if programme.rows > _MANY_ROWS:
+        # Faster on many years, and it ends at a vertex as the simplex does.
+        highs.setOptionValue("solver", "ipm")
     count = problem.basis.shape[1]
 
     def optimum() -> FloatArray:
@@ -215,6 +234,7 @@ def solve_linear(
     amounts = optimum()
     if not check_unique:
         return amounts, None
+    highs.setOptionValue("solver", "simplex")
     identified = numpy.flatnonzero(problem.identified)
     best = problem.objective(amounts)
     unique: bool | None = True
@@ -236,11 +256,12 @@ def solve_squares(problem: AmountProblem) -> tuple[FloatArray, bool | None]:
     """Return the amounts with the least squared gap, for a pure premium."""
     kept = problem.identified
     basis = problem.basis[:, kept]
-    lower, upper = problem.lower, problem.upper
-    if problem.monotone:
-        lower = numpy.maximum.accumulate(lower)
-        upper = numpy.minimum.accumulate(upper[::-1])[::-1]
+    lower, upper = problem.lower, problem.upper.copy()
+    # An amount that is never paid still binds its neighbours through its bounds.
+    lower = problem.raised(lower)
     amounts = lower.copy()
+    for i in numpy.flatnonzero(problem.group[1:] == problem.group[:-1])[::-1]:
+        upper[i] = min(upper[i], upper[i + 1])
     if not kept.any():
         return amounts, True
     years, count = basis.shape
@@ -249,9 +270,8 @@ def solve_squares(problem: AmountProblem) -> tuple[FloatArray, bool | None]:
     closed = numpy.isfinite(upper[kept])
     rows.append(-numpy.eye(count)[closed])
     bounds.append(-upper[kept][closed])
-    if problem.monotone:
-        rows.append(numpy.eye(count)[1:] - numpy.eye(count)[:-1])
-        bounds.append(numpy.zeros(count - 1))
+    rows.append(_steps(problem.group[kept]))
+    bounds.append(numpy.zeros(len(rows[-1])))
     if numpy.isfinite(problem.bound):
         rows.append(-basis.mean(axis=0)[None, :])
         bounds.append(numpy.array([-problem.bound]))

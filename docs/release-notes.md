@@ -15,7 +15,8 @@
   tail metrics per site and for the owner's total.
   [Parametric covers](parametric.md)
 - `LossResult.design_covers()` finds the `FreeTerm`s of a cover for an
-  `Objective`, within a `Budget` and a payout limit. Two of the three objectives
+  `Objective`, within a `Budget` and a payout limit, for each site or, with
+  `DesignScope.JOINT`, for the owner's total. Two of the three objectives
   need the new optional extra `crc-sdk[parametric]`, which installs the HiGHS
   solver. [Design a cover](parametric.md#design-a-cover)
 

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy
 import pyarrow as pa  # type: ignore[import-untyped]
@@ -55,7 +55,8 @@ class ParametricResult:
     designed on, and ``"test"`` on others. ``level`` is a non-exceedance level,
     or a return period in years for the metrics named ``*_return_level``.
     ``value`` is null where the metric is undefined. ``pricing`` applies to stated
-    covers: a designed cover keeps its own premium.
+    covers: a designed cover keeps its own premium. The premium and net loss of a
+    site are null where a joint design prices only the total.
     """
 
     table: pa.Table
@@ -126,19 +127,24 @@ def evaluate_covers(
 
     for label, by_site in selected.items():
         total: FloatArray = numpy.zeros(len(losses.totals))
-        design, prices = covers[label], []
+        design = covers[label]
+        prices: dict[str | None, float | None] = {}
         for site, cover in by_site.items():
             loss, payout = components[site], cover.payout(hazards[site])
-            prices.append(
+            prices[site] = (
                 design.premium[site]
                 if isinstance(design, ParametricDesign)
                 else premium(payout, pricing)
             )
             total += payout
-            metrics = cover_rows(loss, payout, prices[-1], options)
+            metrics = cover_rows(loss, payout, prices[site], options)
             add(label, site, (*metrics, *loss_tails[site]))
-        # Every site has its own contract, so the owner pays the sum of the premiums.
-        metrics = cover_rows(losses.totals, total, math.fsum(prices), options)
+        if isinstance(design, ParametricDesign) and None in design.premium:
+            price = design.premium[None]
+        else:
+            # Every site has its own contract, so the owner pays all premiums.
+            price = math.fsum(cast(Iterable[float], prices.values()))
+        metrics = cover_rows(losses.totals, total, price, options)
         add(label, None, (*metrics, *total_tail))
 
     result = object.__new__(ParametricResult)

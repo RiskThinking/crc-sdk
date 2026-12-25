@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import patch
@@ -15,6 +15,7 @@ import pytest
 
 from crc_sdk import (
     Budget,
+    DesignScope,
     FreeTerm,
     LossResult,
     Objective,
@@ -36,9 +37,9 @@ from .test_parametric_covers import (
     _run,
 )
 
-_CASES = sorted(
-    (Path(__file__).parent / "fixtures" / "parametric" / "design").glob("*.json")
-)
+_FIXTURES = Path(__file__).parent / "fixtures" / "parametric"
+_CASES = sorted((_FIXTURES / "design").glob("*.json"))
+_JOINT_CASES = sorted((_FIXTURES / "joint").glob("*.json"))
 _MSE = Objective.mse()
 _MEAN = Objective.expected_uncovered()
 _TAIL = Objective.weighted_cvar(alpha=0.7, beta=0.9)
@@ -124,7 +125,7 @@ def test_designs_reproduce_the_reference_terms(
 
 
 def test_every_reference_design_is_present() -> None:
-    assert len(_CASES) == 34
+    assert len(_CASES) == 34 and len(_JOINT_CASES) == 14
     assert sum("-mse-" in path.stem for path in _CASES) == 12
 
 
@@ -185,12 +186,13 @@ def test_a_design_keeps_its_premium_on_other_years(
     assert samples == {("designed", "test"), ("stated", None)}
     components = losses.components
     assert components is not None
-    for name, premium in design.premium.items():
+    premiums = {name: design.premium[name] for name in components}
+    for name, premium in premiums.items():
         assert premium == pytest.approx(0.5 * components[name].mean())
         assert _metrics(result, "designed", name)["premium", None] == premium
         assert _metrics(result, "stated", name)["premium", None] != premium
     total = _metrics(result, "designed", None)["premium", None]
-    assert total == pytest.approx(sum(design.premium.values()))
+    assert total == pytest.approx(sum(cast(Iterable[float], premiums.values())))
     assert result.covers["designed"] == design.covers
     assert design.losses == losses.metadata and design.objective == _MEAN
 
@@ -322,6 +324,7 @@ def test_only_the_linear_goals_need_the_extra(site: LossResult) -> None:
         ({"budget": 0.8}, TypeError),
         ({"limit": 0}, ValueError),
         ({"max_grid_points": 0}, ValueError),
+        ({"scope": "joint"}, TypeError),
         ({"pricing": _COC, "budget": Budget.ratio(1)}, ValueError),
         (
             {
@@ -391,3 +394,153 @@ def test_a_template_has_an_identity_but_no_payout(losses: LossResult) -> None:
         template.payout(np.array([1.0]))
     with pytest.raises(ValueError):
         losses.evaluate_covers({"template": template})
+
+
+def _joint_sample(
+    losses: LossResult, sample: Mapping[str, Any]
+) -> tuple[LossResult, dict[str, np.ndarray[Any, Any]]]:
+    loss, hazard = (
+        dict(zip(sample["asset_ids"], np.array(sample[name], dtype=float).T))
+        for name in ("loss", "index")
+    )
+    total = np.array(sample["loss"], dtype=float).sum(axis=1)
+    return _result(losses.metadata, total, loss, None, hazard), hazard
+
+
+@pytest.mark.parametrize("path", _JOINT_CASES, ids=lambda path: path.stem)
+def test_joint_designs_reproduce_the_reference(path: Path, losses: LossResult) -> None:
+    case = json.loads(path.read_text(encoding="utf-8"))
+    expected = case["expected"]
+    sample, hazard = _joint_sample(losses, case["sample"])
+    objective, scale = _objective(case["objective"]), float(sample.totals.max())
+    design = sample.design_covers(
+        {cover["asset_id"]: _case_cover(cover["payout"]) for cover in case["cover"]},
+        objective,
+        pricing=_case_pricing(case["pricing"]),
+        budget=Budget.ratio(case["budget"]["ratio"]),
+        scope=DesignScope.JOINT,
+    )
+    assert design.objective_value[None] == pytest.approx(
+        expected["objective_value"], rel=1e-6
+    )
+    assert design.premium[None] == pytest.approx(expected["premium"], rel=1e-6)
+    paid = sum(cover.payout(hazard[site]) for site, cover in design.covers.items())
+    value = _value(objective, sample.totals - paid)
+    assert value == pytest.approx(expected["objective_value"], rel=1e-6)
+    for site, positions in design.unidentified.items():
+        unpaid = [f"levels[{position}]" for position in positions]
+        assert unpaid == expected["unidentified"][site]
+    if not expected["unique"]:
+        # The remaining terms and metrics depend on the split that a solver picks.
+        assert not design.unique[None]
+        return
+    assert design.unique[None] is True
+    for site, terms in expected["parameters"].items():
+        assert design.covers[site].amounts == pytest.approx(
+            tuple(terms.values()), rel=1e-6, abs=1e-9 * scale
+        )
+    result = sample.evaluate_covers({"case": design})
+    _check_metrics(
+        result,
+        expected["metrics"],
+        scale,
+        case["tolerances"]["metrics"],
+        sites=(None,),
+    )
+
+
+@pytest.mark.parametrize("objective", [_MSE, _MEAN, _TAIL], ids=lambda o: o.kind.value)
+def test_a_joint_design_of_one_site_is_the_individual_one(
+    objective: Objective, site: LossResult
+) -> None:
+    template, budget = _step(_FREE, _FREE), Budget.ratio(0.6)
+    alone = site.design_covers(template, objective, budget=budget)
+    joint = site.design_covers(
+        template, objective, budget=budget, scope=DesignScope.JOINT
+    )
+    assert joint.covers == alone.covers and joint.unidentified == alone.unidentified
+    for name in ("premium", "objective_value", "unique"):
+        assert getattr(joint, name)[None] == getattr(alone, name)["A1"]
+
+
+@pytest.mark.parametrize("many_rows", [0, 5_000])
+@pytest.mark.parametrize("objective", [_MSE, _MEAN, _TAIL], ids=lambda o: o.kind.value)
+def test_no_covers_within_the_budget_serve_the_total_better(
+    objective: Objective, many_rows: int, losses: LossResult
+) -> None:
+    components, hazards = losses.components, losses.hazard_values
+    assert components is not None and hazards is not None
+    free = ParametricCover(
+        PayoutKind.PIECEWISE_LINEAR,
+        thresholds=[0.2, 1.0, 2.0],
+        amounts=[FreeTerm(upper=2e5)] * 3,
+        monotone=False,
+    )
+    budget = 0.4 * losses.totals.mean()
+    with patch("crc_sdk._parametric_solver._MANY_ROWS", many_rows):
+        design = losses.design_covers(
+            {"north": _STEP, "south": free},
+            objective,
+            budget=Budget.amount(budget),
+            limit=1.5e5,
+            scope=DesignScope.JOINT,
+        )
+    best = design.objective_value[None]
+    assert cast(float, design.premium[None]) <= budget * (1 + 1e-7)
+    assert max(max(cast(Any, c.amounts)) for c in design.covers.values()) <= 1.5e5
+    rng = np.random.default_rng(5)
+    for _ in range(200):
+        north = _with_amounts(_STEP, np.sort(rng.uniform(0, 1.5e5, 2)))
+        south = _with_amounts(free, rng.uniform(0, 1.5e5, 3))
+        paid = north.payout(hazards["north"]) + south.payout(hazards["south"])
+        paid *= min(1.0, budget / paid.mean())
+        assert _value(objective, losses.totals - paid) >= best * (1 - 1e-8)
+
+
+def _with_amounts(
+    cover: ParametricCover, amounts: np.ndarray[Any, Any]
+) -> ParametricCover:
+    return ParametricCover(
+        cover.kind,
+        thresholds=cover.thresholds,
+        amounts=amounts.tolist(),
+        monotone=cover.monotone,
+    )
+
+
+def test_a_joint_price_on_the_tail_belongs_to_the_total(
+    losses: LossResult, fresh: LossResult
+) -> None:
+    def premiums(pricing: Pricing) -> tuple[ParametricDesign, dict[str | None, Any]]:
+        design = losses.design_covers(
+            _STEP,
+            _MEAN,
+            pricing=pricing,
+            budget=Budget.ratio(0.5),
+            scope=DesignScope.JOINT,
+        )
+        result = fresh.evaluate_covers({"joint": design})
+        found = {}
+        for site in ("north", "south", None):
+            metrics = _metrics(result, "joint", site)
+            found[site] = metrics["premium", None]
+            priced = found[site] is not None
+            assert (metrics["cvar_net_loss", 0.9] is not None) is priced
+            assert (metrics["net_loss_return_level", 10.0] is not None) is priced
+        return design, found
+
+    design, found = premiums(_COC)
+    budget = 0.5 * losses.totals.mean()
+    assert found == {"north": None, "south": None, None: design.premium[None]}
+    assert found[None] == pytest.approx(budget)
+    design, found = premiums(Pricing.pure())
+    assert found == design.premium
+    assert found["north"] + found["south"] == pytest.approx(found[None])
+
+
+def test_a_joint_design_needs_stated_thresholds(losses: LossResult) -> None:
+    template = ParametricCover(
+        PayoutKind.BINARY, thresholds=[FreeTerm(grid=[1, 2])], amounts=[_FREE]
+    )
+    with pytest.raises(ValueError):
+        losses.design_covers(template, _MSE, scope=DesignScope.JOINT)

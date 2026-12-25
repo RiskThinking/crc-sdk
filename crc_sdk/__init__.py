@@ -101,7 +101,7 @@ from ._observed_sources import (
     NOAAWaterLevels,
 )
 from ._parametric_cover import FreeTerm, ParametricCover, Pricing
-from ._parametric_design import Budget, Objective, ParametricDesign
+from ._parametric_design import Budget, DesignScope, Objective, ParametricDesign
 from ._parametric_payouts import PayoutKind
 from ._parametric_result import ParametricResult
 from ._recipes import CanonicalReader, Dataset, Samples
@@ -144,6 +144,7 @@ __all__ = [
     "Dataset",
     "DatasetCollection",
     "DatasetMetadata",
+    "DesignScope",
     "Distance",
     "ECCCDaily",
     "ECCCIDF",

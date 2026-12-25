@@ -1450,6 +1450,13 @@
         }
       }
     },
+    "DesignScope": {
+      "kind": "enum",
+      "members": {
+        "INDIVIDUAL": "individual",
+        "JOINT": "joint"
+      }
+    },
     "Distance": {
       "kind": "class",
       "methods": {
@@ -3124,6 +3131,14 @@
               "default": null
             },
             {
+              "name": "scope",
+              "kind": "keyword_only",
+              "annotation": "DesignScope",
+              "default": {
+                "enum": "DesignScope.INDIVIDUAL"
+              }
+            },
+            {
               "name": "max_grid_points",
               "kind": "keyword_only",
               "annotation": "int",
@@ -3878,11 +3893,11 @@
       "kind": "class",
       "properties": {
         "covers": "Mapping[str, ParametricCover]",
-        "premium": "Mapping[str, float]",
+        "premium": "Mapping[str | None, float | None]",
         "objective": "Objective",
-        "objective_value": "Mapping[str, float]",
+        "objective_value": "Mapping[str | None, float]",
         "unidentified": "Mapping[str, tuple[int, ...]]",
-        "unique": "Mapping[str, bool | None]",
+        "unique": "Mapping[str | None, bool | None]",
         "solver": "str",
         "losses": "LossRunMetadata"
       }
@@ -5751,7 +5766,7 @@
     "no_aliases": "no implicit trim, casefold, taxonomy aliases, API aliases or historical parser paths",
     "omitted_selection_default": "Ellipsis singleton; None and empty remain distinct",
     "annual_loss": "single selected annual probability series and named fraction damage response; complete point book; explicit damage-tail endpoints when ranks omit 0 or 1",
-    "parametric_covers": "covers pay on the hazard at each site's primary rank; single-peril run in memory with components and ranks; one premium per site, summed for the total; a design chooses the free terms per site for one objective within an annual premium budget and keeps its own premium; its rows are design on the seed it was designed on and test otherwise"
+    "parametric_covers": "covers pay on the hazard at each site's primary rank; single-peril run in memory with components and ranks; one premium per site, summed for the total; a design chooses the free terms per site for one objective within an annual premium budget and keeps its own premium; its rows are design on the seed it was designed on and test otherwise; a joint design applies the objective and budget to the owner's total, at stated thresholds, and prices a site only under a pure premium"
   },
   "removals": {
     "symbols": [

@@ -78,9 +78,9 @@ def _correlation(loss: FloatArray, payout: FloatArray) -> float | None:
 
 
 def cover_rows(
-    loss: FloatArray, payout: FloatArray, price: float, options: MetricOptions
+    loss: FloatArray, payout: FloatArray, price: float | None, options: MetricOptions
 ) -> Iterator[MetricRow]:
-    """Give every metric that depends on the payout."""
+    """Give every metric that depends on the payout, null where the price is unknown."""
     uncovered = numpy.maximum(loss - payout, 0.0)
     covered = numpy.minimum(loss, payout)
     expected_loss, expected_payout = float(loss.mean()), float(payout.mean())
@@ -115,4 +115,5 @@ def cover_rows(
     yield "correlation", None, _correlation(loss, payout)
     yield from tail_rows("payout", payout, options)
     yield from tail_rows("uncovered", uncovered, options)
-    yield from tail_rows("net_loss", loss - payout + price, options)
+    net_loss = tail_rows("net_loss", loss - payout + (price or 0.0), options)
+    yield from ((n, p, None if price is None else v) for n, p, v in net_loss)

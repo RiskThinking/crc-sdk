@@ -165,9 +165,13 @@ def _case_sample(
 
 
 def _check_metrics(
-    result: ParametricResult, metrics: Mapping[str, Any], scale: float, tolerance: float
+    result: ParametricResult,
+    metrics: Mapping[str, Any],
+    scale: float,
+    tolerance: float,
+    sites: Sequence[str | None] = ("A1", None),
 ) -> None:
-    for site in ("A1", None):
+    for site in sites:
         found = _metrics(result, "case", site)
         for column, expected in metrics.items():
             value = _case_value(found, column)

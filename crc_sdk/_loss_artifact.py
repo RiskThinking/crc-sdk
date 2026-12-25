@@ -49,7 +49,13 @@ from ._errors import ValidationError
 from ._inspection import SeriesReference
 from ._loss_inputs import _LossInputs
 from ._parametric_cover import ParametricCover, Pricing
-from ._parametric_design import Budget, Objective, ParametricDesign, design_covers
+from ._parametric_design import (
+    Budget,
+    DesignScope,
+    Objective,
+    ParametricDesign,
+    design_covers,
+)
 from ._parametric_result import ParametricResult, evaluate_covers
 from ._runtime import LocalPath, _local_path
 from ._terminals import _publication_path
@@ -581,12 +587,15 @@ class LossResult:
         pricing: Pricing | None = None,
         budget: Budget | None = None,
         limit: float | None = None,
+        scope: DesignScope = DesignScope.INDIVIDUAL,
         max_grid_points: int = 10_000,
     ) -> ParametricDesign:
-        """Choose the free terms of a cover for every site on its own.
+        """Choose the free terms of a cover for every site.
 
         Every combination of the free thresholds' grids is tried, with the best
-        amounts for each. ``limit`` caps the payout of a year.
+        amounts for each. ``limit`` caps the payout of each site's cover. By
+        default every site is designed on its own. ``DesignScope.JOINT`` applies
+        the objective and the budget to the owner's total, at stated thresholds.
         """
         return design_covers(
             self,
@@ -595,6 +604,7 @@ class LossResult:
             pricing=pricing,
             budget=budget,
             limit=limit,
+            scope=scope,
             max_grid_points=max_grid_points,
         )
 

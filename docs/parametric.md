@@ -195,7 +195,7 @@ than one and compare the results in `evaluate_covers()`.
 
 `Budget.ratio(k)` allows a premium of up to `k` times the expected loss, and
 `Budget.amount(x)` up to `x`, for a run with one site. `limit` caps the payout of
-a year. The last two goals always gain from a higher payout, so they need a
+each site's cover in a year. The last two goals always gain from a higher payout, so they need a
 budget, a `limit` or an upper bound on every free amount. The mean squared error
 can't be combined with a budget and `Pricing.cost_of_capital`.
 
@@ -205,7 +205,7 @@ can't be combined with a budget and `Pricing.cost_of_capital`.
 python -m pip install "crc-sdk[parametric]"
 ```
 
-Each site is designed on its own. Every combination of the threshold grids is
+By default, each site is designed on its own. Every combination of the threshold grids is
 tried, up to `max_grid_points`, and the amounts are optimal for each combination.
 At 20,000 trials, expect up to a few seconds per combination, and longer with more
 trials.
@@ -217,6 +217,38 @@ The result tells you how firm the terms are:
 - `unique` is false if other terms on the grid reach the same goal, and `None` if
   that wasn't established. `expected_uncovered` and `weighted_cvar` favour low
   amounts among equally good ones.
+
+### Design the covers of one owner jointly
+
+An owner of several sites may care about the total loss of a year, not about each
+site. `DesignScope.JOINT` applies the goal and the budget to the total over all
+sites. Every site keeps its own cover, and the thresholds must be stated.
+
+```python
+from crc_sdk import DesignScope
+
+joint = baseline.design_covers(
+    ParametricCover(
+        PayoutKind.STEP, thresholds=[0.3, 1.0], amounts=[FreeTerm(), FreeTerm()],
+    ),
+    Objective.expected_uncovered(),
+    budget=Budget.ratio(0.6),
+    scope=DesignScope.JOINT,
+)
+print(joint.covers["depot"], joint.premium[None], joint.unique[None])
+```
+
+A payout at one site then counts against a loss at another. The key `None` holds
+the values of the total, and `Budget.amount()` works with any number of sites.
+
+- **The split between sites may not be unique.** Several splits of the same total
+  payout can reach the same goal, and `covers` holds one of them.
+  `joint.unique[None]` is false in that case. Agree on a split before you rely on
+  the terms of a single site.
+- **A site may have no premium of its own.** With `Pricing.cost_of_capital`, the
+  price depends on the tail of the total, so `joint.premium` and the premium and
+  net loss rows of a site are null. With `Pricing.pure()`, a site's premium is its
+  expected payout.
 
 ### Check a design on other years
 
