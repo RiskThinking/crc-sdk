@@ -179,6 +179,49 @@ streams give separate secondary damage draws. The result carries the two run
 IDs and trial differences computed as future loss minus baseline loss. The
 example uses a small sample. The reference specification uses 20,000 trials.
 
+## Read the hazard behind each loss
+
+Set `include_ranks=True` on a single-peril run to keep the primary
+non-exceedance rank of every interest and trial, and the hazard value at that
+rank. A term that depends on the hazard, such as a payout on flood depth, can
+then be set against the loss of the same simulated year. See
+[Parametric covers](parametric.md).
+
+```python
+ranked = LossRun(
+    baseline_damage,
+    damage_response=damage_response,
+    peril=peril,
+    policy=policy,
+    spec=spec,
+    include_components=True,
+    include_ranks=True,
+).read()
+assert ranked.metadata.run_id == observed.metadata.run_id
+assert ranked.hazard_values is not None and ranked.components is not None
+for asset_id, flood_depth in ranked.hazard_values.items():
+    flooded = flood_depth > 0.5
+    print(asset_id, flooded.mean(), ranked.components[asset_id][flooded].sum())
+```
+
+`primary_ranks` and `hazard_values` map string asset IDs to one value per trial.
+Ranks depend on the book and the simulation specification's seed and spatial
+correlation. The hazard, the coverage terms and the secondary uncertainty don't
+change them. Hazard values are in the unit of the evaluated variable and are
+interpolated linearly between the requested probabilities, as the damage
+fractions are. Where the damage function bends between two of them, the loss
+differs slightly from the damage at the hazard value, even without secondary
+uncertainty. A finer probability grid reduces the difference.
+
+If the grid omits rank 0 or 1, pass `hazard_completion=TailCompletion(...)` with
+explicit hazard endpoints. It is separate from `tail_completion`, which holds
+damage fractions. Request probabilities well beyond the tail level you report,
+because trials above the last one depend on these endpoints.
+
+Ranks and hazard values stay in memory. They are not part of the run identity
+or of a saved artifact, so a reopened result has `None` for both. They add two
+values per interest and trial to the memory in use.
+
 ## Combine perils with separate coverage terms
 
 Reuse single-peril recipes with `LossRun.separate_perils`. Every recipe needs

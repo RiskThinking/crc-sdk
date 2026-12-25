@@ -2,6 +2,19 @@
 
 [Docs index](README.md)
 
+## Unreleased
+
+- `LossRun(..., include_ranks=True)` returns the primary rank of every interest
+  and trial, and the hazard value at that rank, as `LossResult.primary_ranks`
+  and `LossResult.hazard_values`. `hazard_completion` gives explicit hazard
+  endpoints when the probability grid omits rank 0 or 1. The `annual-loss`
+  format doesn't change. [Annual insured loss](insurance.md)
+- `LossResult.evaluate_covers()` measures one or more `ParametricCover`s, which
+  pay on the hazard at each site, against the losses of the same simulated
+  years. The `ParametricResult` table gives premium, coverage, basis risk and
+  tail metrics per site and for the owner's total.
+  [Parametric covers](parametric.md)
+
 ## 1.3.0
 
 Annual insured losses, faster CRC Open inspection, and stricter station

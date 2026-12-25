@@ -31,6 +31,7 @@ from ._loss_artifact import (
 from ._loss_inputs import (
     PolicyColumns,
     _LossInputs,
+    precheck_hazard_completion,
     precheck_loss_inputs,
     prepare_loss_inputs,
 )
@@ -42,6 +43,7 @@ class _SimulationOptions(TypedDict):
     spec: cf.AnnualLossSpec
     secondary_stream: int
     include_components: bool
+    include_ranks: bool
     memory_limit: NotRequired[int]
 
 
@@ -52,6 +54,7 @@ class _PerilRun:
     damage_response: str
     policy: PolicyColumns
     tail_completion: cf.TailCompletion | None
+    hazard_completion: cf.TailCompletion | None
 
     def explain(self, runtime: Runtime | None) -> Explanation:
         evaluation = self.evaluation.explain(runtime=runtime)
@@ -82,6 +85,7 @@ class LossRun:
     _spec: cf.AnnualLossSpec
     _secondary_stream: int
     _include_components: bool
+    _include_ranks: bool
     _dependence: cf.PerilDependence | None
 
     def __init__(
@@ -95,6 +99,8 @@ class LossRun:
         tail_completion: cf.TailCompletion | None = None,
         secondary_stream: int = 0,
         include_components: bool = False,
+        include_ranks: bool = False,
+        hazard_completion: cf.TailCompletion | None = None,
     ) -> None:
         if not isinstance(policy, PolicyColumns):
             raise TypeError("policy must be PolicyColumns")
@@ -102,6 +108,8 @@ class LossRun:
             raise TypeError("spec must be AnnualLossSpec or None")
         if type(include_components) is not bool:
             raise TypeError("include_components must be bool")
+        if type(include_ranks) is not bool:
+            raise TypeError("include_ranks must be bool")
         if isinstance(secondary_stream, (bool, np.bool_)):
             raise TypeError("secondary_stream must be an integer")
         stream = operator.index(secondary_stream)
@@ -111,13 +119,24 @@ class LossRun:
         selected = precheck_loss_inputs(
             evaluation, damage_response=damage_response, tail_completion=tail_completion
         )
-        peril_run = _PerilRun(peril, selected, damage_response, policy, tail_completion)
+        precheck_hazard_completion(
+            selected, include_ranks=include_ranks, hazard_completion=hazard_completion
+        )
+        peril_run = _PerilRun(
+            peril,
+            selected,
+            damage_response,
+            policy,
+            tail_completion,
+            hazard_completion,
+        )
         object.__setattr__(self, "_perils", (peril_run,))
         object.__setattr__(
             self, "_spec", cf.AnnualLossSpec.reference() if spec is None else spec
         )
         object.__setattr__(self, "_secondary_stream", stream)
         object.__setattr__(self, "_include_components", include_components)
+        object.__setattr__(self, "_include_ranks", include_ranks)
         object.__setattr__(self, "_dependence", None)
 
     @classmethod
@@ -134,6 +153,8 @@ class LossRun:
             not isinstance(run, cls) or run._dependence is not None for run in selected
         ):
             raise TypeError("runs must contain single-peril LossRun recipes")
+        if any(run._include_ranks for run in selected):
+            raise ValueError("include_ranks requires a single-peril run")
         perils = tuple(
             sorted((run._perils[0] for run in selected), key=lambda p: p.peril)
         )
@@ -167,6 +188,7 @@ class LossRun:
         object.__setattr__(result, "_spec", first._spec)
         object.__setattr__(result, "_secondary_stream", first._secondary_stream)
         object.__setattr__(result, "_include_components", first._include_components)
+        object.__setattr__(result, "_include_ranks", False)
         object.__setattr__(result, "_dependence", dependence)
         return result
 
@@ -197,6 +219,11 @@ class LossRun:
                 Operation(
                     Stage.EVALUATION,
                     f"Simulate {self._spec.trials:,} annual insured losses for {scope}",
+                ),
+                *(
+                    (Operation(Stage.EVALUATION, "Read hazards at the primary ranks"),)
+                    if self._include_ranks
+                    else ()
                 ),
             ),
         )
@@ -280,6 +307,8 @@ class LossExecution:
                     damage_response=recipe.damage_response,
                     policy=recipe.policy,
                     tail_completion=recipe.tail_completion,
+                    include_hazard=self._recipe._include_ranks,
+                    hazard_completion=recipe.hazard_completion,
                     scope=self._scope,
                     required_asset_columns=tuple(
                         sorted(columns[recipe.evaluation._plan.assets._key])
@@ -346,6 +375,7 @@ class LossExecution:
             spec=recipe._spec,
             secondary_stream=recipe._secondary_stream,
             include_components=recipe._include_components,
+            include_ranks=recipe._include_ranks,
         )
         if memory_limit is not None:
             options["memory_limit"] = memory_limit
