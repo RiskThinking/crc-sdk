@@ -2992,6 +2992,8 @@
         "metadata": "LossRunMetadata",
         "totals": "numpy.typing.NDArray[numpy.float64]",
         "components": "Mapping[str, numpy.typing.NDArray[numpy.float64]] | None",
+        "primary_ranks": "Mapping[str, numpy.typing.NDArray[numpy.float64]] | None",
+        "hazard_values": "Mapping[str, numpy.typing.NDArray[numpy.float64]] | None",
         "trial_ids": "range",
         "report": "ExecutionReport"
       }
@@ -3043,6 +3045,18 @@
             "kind": "keyword_only",
             "annotation": "bool",
             "default": false
+          },
+          {
+            "name": "include_ranks",
+            "kind": "keyword_only",
+            "annotation": "bool",
+            "default": false
+          },
+          {
+            "name": "hazard_completion",
+            "kind": "keyword_only",
+            "annotation": "crc_framework.TailCompletion | None",
+            "default": null
           }
         ],
         "returns": "Self"

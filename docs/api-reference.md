@@ -67,7 +67,8 @@ effective cache and resource settings without I/O.
 
 `LossRun.read()` returns immutable trial totals and optional component losses in a
 `LossResult`. Components are interests for one peril and perils for a combined
-run. `summary()` computes metrics from that sample, and `compare()`
+run. A single-peril run with `include_ranks=True` also returns `primary_ranks` and
+`hazard_values`. `summary()` computes metrics from that sample, and `compare()`
 pairs climate runs on their common primary trial stream. A `LossArtifact` can
 reopen the same sample for both operations. [Annual insured loss](insurance.md)
 

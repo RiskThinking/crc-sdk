@@ -513,11 +513,13 @@ def _readonly(values: FloatArray) -> FloatArray:
 
 @dataclass(frozen=True, slots=True, init=False, eq=False)
 class LossResult:
-    """Immutable annual totals and optional aligned interest or peril losses."""
+    """Immutable annual totals and optional aligned losses, ranks and hazards."""
 
     metadata: LossRunMetadata
     totals: numpy.typing.NDArray[numpy.float64]
     components: Mapping[str, numpy.typing.NDArray[numpy.float64]] | None
+    primary_ranks: Mapping[str, numpy.typing.NDArray[numpy.float64]] | None
+    hazard_values: Mapping[str, numpy.typing.NDArray[numpy.float64]] | None
 
     def __init__(self) -> None:
         raise TypeError("Read a LossRun or LossArtifact to obtain a LossResult")
@@ -606,12 +608,34 @@ def _result(
     metadata: LossRunMetadata,
     totals: FloatArray,
     components: Mapping[str, FloatArray] | None,
+    primary_ranks: Mapping[str, FloatArray] | None = None,
+    hazard_values: Mapping[str, FloatArray] | None = None,
 ) -> LossResult:
     value = object.__new__(LossResult)
     object.__setattr__(value, "metadata", metadata)
     object.__setattr__(value, "totals", totals)
     object.__setattr__(value, "components", components)
+    object.__setattr__(value, "primary_ranks", primary_ranks)
+    object.__setattr__(value, "hazard_values", hazard_values)
     return value
+
+
+def _hazards(
+    simulation: crc_framework.AnnualLossSimulation, inputs: _LossInputs
+) -> tuple[Mapping[str, FloatArray], Mapping[str, FloatArray]] | tuple[None, None]:
+    """Read each interest's hazard curve at the ranks behind its losses."""
+    ranks, curves = simulation.primary_ranks, inputs.hazard_curves
+    if ranks is None or curves is None:
+        return None, None
+    columns = {
+        name: _readonly(ranks[:, index])
+        for index, name in enumerate(simulation.interest_ids)
+    }
+    values = {
+        name: _readonly(numpy.asarray(curves[name].quantile(column)))
+        for name, column in columns.items()
+    }
+    return MappingProxyType(columns), MappingProxyType(values)
 
 
 def _batch_size(component_count: int) -> int:
@@ -706,7 +730,8 @@ def make_loss_result(
         },
         new=True,
     )
-    return _result(metadata, totals, components)
+    ranks, hazards = _hazards(simulation, next(iter(peril_inputs.values())))
+    return _result(metadata, totals, components, ranks, hazards)
 
 
 def _schema(component_count: int) -> pa.Schema:
