@@ -100,6 +100,9 @@ from ._observed_sources import (
     NOAASeaLevel,
     NOAAWaterLevels,
 )
+from ._parametric_cover import ParametricCover, Pricing
+from ._parametric_payouts import PayoutKind
+from ._parametric_result import ParametricResult
 from ._recipes import CanonicalReader, Dataset, Samples
 from ._runtime import Cache, CacheMode, ProgressEvent, Runtime
 from ._table_input import (
@@ -186,11 +189,15 @@ __all__ = [
     "ObservationTimeSelection",
     "Observations",
     "Operation",
+    "ParametricCover",
+    "ParametricResult",
+    "PayoutKind",
     "PerilLossEvidence",
     "Period",
     "PeriodKind",
     "PointColumns",
     "PolicyColumns",
+    "Pricing",
     "Probability",
     "ProbabilityKind",
     "ProgressEvent",

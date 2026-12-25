@@ -2986,6 +2986,50 @@
             }
           ],
           "returns": "LossComparison"
+        },
+        "evaluate_covers": {
+          "parameters": [
+            {
+              "name": "covers",
+              "kind": "positional_or_keyword",
+              "annotation": "Mapping[str, ParametricCover | Mapping[str, ParametricCover]]"
+            },
+            {
+              "name": "pricing",
+              "kind": "keyword_only",
+              "annotation": "Pricing | None",
+              "default": null
+            },
+            {
+              "name": "levels",
+              "kind": "keyword_only",
+              "annotation": "Sequence[float]",
+              "default": {
+                "tuple": [
+                  0.9,
+                  0.95,
+                  0.99
+                ]
+              }
+            },
+            {
+              "name": "return_periods",
+              "kind": "keyword_only",
+              "annotation": "Sequence[float]",
+              "default": {
+                "tuple": [
+                  2,
+                  5,
+                  10,
+                  25,
+                  50,
+                  100,
+                  250
+                ]
+              }
+            }
+          ],
+          "returns": "ParametricResult"
         }
       },
       "properties": {
@@ -3620,6 +3664,87 @@
         "description": "str"
       }
     },
+    "ParametricCover": {
+      "kind": "class",
+      "constructor": {
+        "parameters": [
+          {
+            "name": "kind",
+            "kind": "positional_or_keyword",
+            "annotation": "PayoutKind"
+          },
+          {
+            "name": "thresholds",
+            "kind": "keyword_only",
+            "annotation": "Sequence[float]"
+          },
+          {
+            "name": "amounts",
+            "kind": "keyword_only",
+            "annotation": "Sequence[float]"
+          },
+          {
+            "name": "monotone",
+            "kind": "keyword_only",
+            "annotation": "bool",
+            "default": true
+          }
+        ],
+        "returns": "Self"
+      },
+      "methods": {
+        "payout": {
+          "parameters": [
+            {
+              "name": "hazard",
+              "kind": "positional_or_keyword",
+              "annotation": "numpy.typing.NDArray[numpy.float64]"
+            }
+          ],
+          "returns": "numpy.typing.NDArray[numpy.float64]"
+        },
+        "to_json": {
+          "parameters": [],
+          "returns": "str"
+        },
+        "from_json": {
+          "parameters": [
+            {
+              "name": "text",
+              "kind": "positional_or_keyword",
+              "annotation": "str"
+            }
+          ],
+          "returns": "ParametricCover",
+          "binding": "class"
+        }
+      },
+      "properties": {
+        "id": "str",
+        "kind": "PayoutKind",
+        "thresholds": "tuple[float, ...]",
+        "amounts": "tuple[float, ...]",
+        "monotone": "bool"
+      }
+    },
+    "ParametricResult": {
+      "kind": "class",
+      "properties": {
+        "table": "pyarrow.Table",
+        "covers": "Mapping[str, Mapping[str, ParametricCover]]",
+        "pricing": "Pricing",
+        "losses": "LossRunMetadata"
+      }
+    },
+    "PayoutKind": {
+      "kind": "enum",
+      "members": {
+        "LINEAR": "linear",
+        "STEP": "step",
+        "PIECEWISE_LINEAR": "piecewise_linear",
+        "BINARY": "binary"
+      }
+    },
     "PerilLossEvidence": {
       "kind": "class",
       "properties": {
@@ -3761,6 +3886,36 @@
         "limit": "str | float | None",
         "share": "str | float",
         "deductible_fraction": "str | float | None"
+      }
+    },
+    "Pricing": {
+      "kind": "class",
+      "methods": {
+        "pure": {
+          "parameters": [],
+          "returns": "Pricing",
+          "binding": "class"
+        },
+        "cost_of_capital": {
+          "parameters": [
+            {
+              "name": "rate",
+              "kind": "keyword_only",
+              "annotation": "float"
+            },
+            {
+              "name": "level",
+              "kind": "keyword_only",
+              "annotation": "float"
+            }
+          ],
+          "returns": "Pricing",
+          "binding": "class"
+        }
+      },
+      "properties": {
+        "rate": "float",
+        "level": "float | None"
       }
     },
     "Probability": {
@@ -5435,7 +5590,8 @@
     "impact_composition": "named responses add; duplicate response requires explicit replace",
     "no_aliases": "no implicit trim, casefold, taxonomy aliases, API aliases or historical parser paths",
     "omitted_selection_default": "Ellipsis singleton; None and empty remain distinct",
-    "annual_loss": "single selected annual probability series and named fraction damage response; complete point book; explicit damage-tail endpoints when ranks omit 0 or 1"
+    "annual_loss": "single selected annual probability series and named fraction damage response; complete point book; explicit damage-tail endpoints when ranks omit 0 or 1",
+    "parametric_covers": "covers pay on the hazard at each site's primary rank; single-peril run in memory with components and ranks; one premium per site, summed for the total"
   },
   "removals": {
     "symbols": [

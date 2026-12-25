@@ -22,6 +22,7 @@ distributions, fitting specifications, measurements, units, and impacts.
 | Simulate annual insured losses | `LossRun` with a named damage response and `PolicyColumns` |
 | Combine separately insured perils | `LossRun.separate_perils()` with a framework `PerilDependence` |
 | Compare paired annual loss runs | `future.compare(baseline)` on `LossResult` |
+| Measure parametric covers against simulated losses | `LossResult.evaluate_covers` with `ParametricCover` and `Pricing` |
 | Inspect metadata | `inspect` |
 | Describe work without I/O | `explain` |
 | Collect or preview | `read(limit=None)` |

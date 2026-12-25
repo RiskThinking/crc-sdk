@@ -1,0 +1,25 @@
+# Expected results for stated parametric covers
+
+Each file holds the hazard and loss of a set of years, one cover with its
+pricing, and the premium and metrics that the cover must give on them. A metric
+written as `{"either": [a, b]}` falls on a step of the sample, and both values
+pass. Tolerances are in the file.
+
+The cases come from `parity/crc/cases` in
+[parametric-insurance-design](https://github.com/marc272/parametric-insurance-design)
+and are unchanged. Their licences differ from the licence of this repository:
+
+| Files | Licence | Source |
+| --- | --- | --- |
+| `*-handmade.json`, `*-synthetic.json` | CC0-1.0 | Values chosen by hand or drawn from a seeded generator |
+| `*-thesis.json` | CC-BY-4.0 | See below |
+
+Attribution for `*-thesis.json`:
+
+- Marc Prinzing, parametric-insurance-design, `parity/tests/data/thesis_eventset/`,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Changes: a
+  subsample of 160 years, one asset per case.
+- Hazard data: Sparks, N. and Toumi, R. (2024). The Imperial College Storm Model
+  (IRIS) Dataset. Scientific Data 11, 424,
+  <https://doi.org/10.1038/s41597-024-03250-y>. Dataset:
+  <https://doi.org/10.6084/m9.figshare.c.6724251.v1> (CC BY 4.0).

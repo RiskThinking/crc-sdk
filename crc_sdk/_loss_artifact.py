@@ -48,6 +48,8 @@ from ._declarations import (
 from ._errors import ValidationError
 from ._inspection import SeriesReference
 from ._loss_inputs import _LossInputs
+from ._parametric_cover import ParametricCover, Pricing
+from ._parametric_result import ParametricResult, evaluate_covers
 from ._runtime import LocalPath, _local_path
 from ._terminals import _publication_path
 
@@ -545,6 +547,27 @@ class LossResult:
             levels=levels,
             return_periods=return_periods,
             components=self.components,
+        )
+
+    def evaluate_covers(
+        self,
+        covers: Mapping[str, ParametricCover | Mapping[str, ParametricCover]],
+        *,
+        pricing: Pricing | None = None,
+        levels: Sequence[float] = (0.9, 0.95, 0.99),
+        return_periods: Sequence[float] = (2, 5, 10, 25, 50, 100, 250),
+    ) -> ParametricResult:
+        """Measure labelled parametric covers against this run's losses.
+
+        A cover applies to every site. A mapping states one cover per asset ID.
+        Pricing defaults to the expected payout.
+        """
+        return evaluate_covers(
+            self,
+            covers,
+            pricing=pricing,
+            levels=levels,
+            return_periods=return_periods,
         )
 
     def compare(self, baseline: LossResult) -> LossComparison:

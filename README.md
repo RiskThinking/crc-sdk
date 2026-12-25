@@ -81,6 +81,8 @@ scenario or period when your source establishes those facts. [Evaluation guide](
 - [Annual insured loss](docs/insurance.md): policy terms, one-peril and
   separately insured multi-peril simulation, paired climate comparisons, and
   saved loss samples.
+- [Parametric covers](docs/parametric.md): payouts on the hazard at each site,
+  measured against simulated losses.
 - [Python interface contract](docs/api-reference.md): canonical imports and
   installed-package enforcement.
 - [Development](docs/development.md): setup, checks, generated contracts, and

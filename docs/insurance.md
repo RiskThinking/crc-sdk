@@ -184,7 +184,8 @@ example uses a small sample. The reference specification uses 20,000 trials.
 Set `include_ranks=True` on a single-peril run to keep the primary
 non-exceedance rank of every interest and trial, and the hazard value at that
 rank. A term that depends on the hazard, such as a payout on flood depth, can
-then be set against the loss of the same simulated year.
+then be set against the loss of the same simulated year. See
+[Parametric covers](parametric.md).
 
 ```python
 ranked = LossRun(

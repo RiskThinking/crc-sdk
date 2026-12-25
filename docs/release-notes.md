@@ -9,6 +9,11 @@
   and `LossResult.hazard_values`. `hazard_completion` gives explicit hazard
   endpoints when the probability grid omits rank 0 or 1. The `annual-loss`
   format doesn't change. [Annual insured loss](insurance.md)
+- `LossResult.evaluate_covers()` measures one or more `ParametricCover`s, which
+  pay on the hazard at each site, against the losses of the same simulated
+  years. The `ParametricResult` table gives premium, coverage, basis risk and
+  tail metrics per site and for the owner's total.
+  [Parametric covers](parametric.md)
 
 ## 1.3.0
 
