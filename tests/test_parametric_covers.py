@@ -28,6 +28,7 @@ from crc_sdk import (
     Variable,
 )
 from crc_sdk._loss_artifact import _result
+from crc_sdk._parametric_metrics import MetricOptions, tail_rows
 
 _CASES = sorted((Path(__file__).parent / "fixtures" / "parametric").glob("*.json"))
 _DEPTH = cf.DepthAboveGround(unit=cf.LengthUnit.METRE)
@@ -167,6 +168,25 @@ def test_covers_reproduce_the_reference_metrics(path: Path, losses: LossResult) 
             assert any(
                 value == pytest.approx(x, rel=tolerance, abs=floor) for x in either
             ), column
+
+
+@pytest.mark.parametrize("trials", [1, 7, 333, 2_000])
+@pytest.mark.parametrize("decimals", [-4, 2])
+def test_tail_metrics_equal_those_of_the_framework(trials: int, decimals: int) -> None:
+    values = np.random.default_rng(trials).normal(0, 2e4, trials).round(decimals)
+    levels, years = (1 / 3, 0.9, 0.99, 0.9999), (2.0, 7.0, 100.0, 1e6)
+    reference = cf.Distribution.empirical(values)
+    cvar = cf.Statistic.CVAR
+    expected = [
+        *(float(reference.quantile(p)) for p in levels),
+        *(
+            reference.statistics(metrics=(cvar,), level=p).values[cvar].value
+            for p in levels
+        ),
+        *(float(reference.quantile((t - 1) / t)) for t in years),
+    ]
+    rows = tail_rows("loss", values, MetricOptions(levels, years))
+    assert [row[2] for row in rows] == pytest.approx(expected, rel=1e-12, abs=1e-9)
 
 
 def test_every_reference_case_is_present() -> None:

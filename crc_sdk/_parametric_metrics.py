@@ -6,7 +6,6 @@ import math
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-import crc_framework as cf
 import numpy
 
 from ._parametric_cover import Pricing
@@ -21,18 +20,16 @@ class MetricOptions:
     return_periods: tuple[float, ...]
 
 
-def _cvar(distribution: cf.Distribution, level: float) -> float:
-    summary = distribution.statistics(metrics=(cf.Statistic.CVAR,), level=level)
-    value = summary.values[cf.Statistic.CVAR].value
-    assert value is not None
-    return value
+def _cvar(values: FloatArray, level: float) -> float:
+    weights = _tail_weights(values, level)
+    return float(weights @ values / weights.sum())
 
 
 def premium(payout: FloatArray, pricing: Pricing) -> float:
     expected = float(payout.mean())
     if pricing.level is None:
         return expected
-    tail = _cvar(cf.Distribution.empirical(payout), pricing.level)
+    tail = _cvar(payout, pricing.level)
     return (1 - pricing.rate) * expected + pricing.rate * tail
 
 
@@ -40,14 +37,17 @@ def tail_rows(
     quantity: str, values: FloatArray, options: MetricOptions
 ) -> tuple[MetricRow, ...]:
     """Give VaR and CVaR per level and the value reached once per return period."""
-    distribution = cf.Distribution.empirical(values)
+    # These are the empirical VaR and CVaR of crc_framework.Distribution, which
+    # serializes the whole sample and is too slow for one call per site and cover.
+    ordered = numpy.sort(values)
+    ranks = numpy.arange(1, len(values) + 1) / len(values)
 
     def quantile(rank: float) -> float:
-        return float(distribution.quantile(rank))
+        return float(ordered[numpy.searchsorted(ranks, rank)])
 
     return (
         *((f"var_{quantity}", p, quantile(p)) for p in options.levels),
-        *((f"cvar_{quantity}", p, _cvar(distribution, p)) for p in options.levels),
+        *((f"cvar_{quantity}", p, _cvar(values, p)) for p in options.levels),
         # (T - 1) / T is the correctly rounded rank, which 1 - 1 / T can miss.
         *(
             (f"{quantity}_return_level", years, quantile((years - 1) / years))
